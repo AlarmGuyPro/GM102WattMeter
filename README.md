@@ -4,14 +4,35 @@ A desktop app for the **GM-102 SWR & Wattmeter** kit. It runs on Windows, macOS 
 the meter over its USB serial port. It shows forward and reflected power, SWR and return loss live,
 and lets you change the meter's own settings (meter face, scales, peak hold, screen saver) from the PC.
 
-![Main window](docs/screenshots/main-light.png)
+| Meters | Bar graphs |
+|---|---|
+| ![Meters](docs/screenshots/meters-light.png) | ![Bar graphs](docs/screenshots/bars-dark.png) |
+| **Antique** | **Nixie** |
+| ![Antique](docs/screenshots/antique-light.png) | ![Nixie](docs/screenshots/nixie-dark.png) |
 
-A built-in **simulator** lets you try the app with no meter connected.
+- **Four display modes:** modern meters, segmented bar graphs, an antique brass-and-paper meter, and
+  nixie tubes.
+- **Light, dark or match the system**, four colour themes, and your own colours for forward,
+  reflected and each SWR zone (Settings › Appearance).
+- **Port picking:** ports are listed with their USB details, and the GM-102 (USB ID 303A:1001) is
+  marked. **Auto-detect** tries each port and picks the one that sends meter data. The app
+  reconnects to the last port on start.
+- **Debug page** (bug icon): live status string, a traffic log of everything sent and received,
+  a box to send raw commands, and the list of serial ports.
+- **Diagnostics zip:** one click saves the traffic log, app log, ports, settings and system details to
+  your Downloads folder, for sending with a problem report.
+- **Check for updates** (Settings › About) looks at this repo's latest release and downloads the zip
+  for your system.
+- A built-in **simulator** lets you try everything with no meter connected.
+
+| Appearance | Debug |
+|---|---|
+| ![Appearance settings](docs/screenshots/appearance.png) | ![Debug page](docs/screenshots/debug.png) |
 
 ## Running it
 
-Download the build for your system from the latest GitHub Actions run (**Actions › Build and test ›
-Artifacts**), unzip it, and run `GM102WattMeter` (`GM102WattMeter.exe` on Windows). The download
+Download the zip for your system from the latest [release](../../releases/latest) (or, between
+releases, from the latest GitHub Actions run under **Actions › Build and test › Artifacts**), unzip it, and run `GM102WattMeter` (`GM102WattMeter.exe` on Windows). The download
 includes everything it needs; you don't have to install .NET.
 
 | System | Notes |
@@ -35,7 +56,7 @@ browser instead. The app only listens on `127.0.0.1`.
 src/GM102.Protocol   Parses the meter's status string and builds setting commands. Pure C#, no dependencies.
 src/GM102.Core       The connection: frames, reconnects, stale detection, simulator. Pure C#.
 src/GM102.App        The desktop app: serial port, local HTTP API, Photino window.
-ui/                  The React meter panel (esbuild). Uses only Zeus design tokens.
+ui/                  The React meter panel (esbuild): views, settings, debug page. Uses Zeus design tokens.
 tests/               Protocol tests (xUnit).
 ```
 
@@ -53,6 +74,13 @@ dotnet run --project src/GM102.App
 
 The first build runs `npm ci` and `npm run build` in `ui/` for you. After changing the UI, run
 `npm run build` in `ui/` again.
+
+### Making a release
+
+Push a tag such as `v0.2.0`. CI builds all four systems, zips them as
+`GM102WattMeter-<system>.zip` and creates the GitHub release. The tag sets the app's version, and
+the app's update check compares against it. The update check uses the public GitHub API, so it only
+finds releases while the repository is public.
 
 Self-contained single-file builds:
 

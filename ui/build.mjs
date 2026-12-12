@@ -14,5 +14,8 @@ await build({
   minify: true,
   define: { "process.env.NODE_ENV": '"production"' },
   legalComments: "linked",
+  // Fonts are bundled so the app works offline; esbuild writes them beside app.js and app.css.
+  loader: { ".woff2": "file", ".woff": "file" },
+  assetNames: "fonts/[name]-[hash]",
   logLevel: "info",
 });

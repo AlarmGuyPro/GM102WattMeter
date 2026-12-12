@@ -24,12 +24,17 @@ var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
     WebRootPath = Path.Combine(AppContext.BaseDirectory, "wwwroot"),
 });
 builder.WebHost.UseUrls($"http://127.0.0.1:{httpPort}");
-builder.Logging.SetMinimumLevel(LogLevel.Warning);
+builder.Logging.SetMinimumLevel(LogLevel.Information);
+builder.Logging.AddFilter<Microsoft.Extensions.Logging.Console.ConsoleLoggerProvider>(level => level >= LogLevel.Warning);
 builder.Services.ConfigureHttpJsonOptions(o =>
 {
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
     o.SerializerOptions.TypeInfoResolverChain.Insert(0, AppJson.Default);
 });
+var appLog = new AppLog();
+builder.Logging.AddProvider(appLog);
+builder.Services.AddSingleton(appLog);
+builder.Services.AddSingleton(new TrafficLog());
 builder.Services.AddSingleton(AppSettings.Load());
 builder.Services.AddSingleton<MeterService>();
 
@@ -59,7 +64,18 @@ app.UseStaticFiles();
 
 var api = app.MapGroup("/api");
 
-api.MapGet("/ports", () => new PortList([.. SerialTransport.ListPorts(), SimulatedTransport.PortName]));
+api.MapGet("/ports", () => new PortList(
+    [.. PortScanner.List(), new PortInfo(SimulatedTransport.PortName, "Simulated meter (no hardware)", null, null, null, null, false)]));
+
+// Tries each real port for a GM-102 status string. Only while disconnected, so it never steals the meter's port.
+api.MapPost("/ports/probe", async (MeterService meter, CancellationToken ct) =>
+{
+    if (meter.ActivePort is not null) return Results.Conflict(new ApiError("Disconnect first, then auto-detect."));
+    var ports = PortScanner.List();
+    var order = ports.Where(p => p.LikelyMeter).Concat(ports.Where(p => !p.LikelyMeter)).Select(p => p.Name);
+    var (found, notes) = await PortScanner.ProbeAsync(order, TimeSpan.FromSeconds(2), ct);
+    return Results.Ok(new ProbeResult(found, notes));
+});
 
 api.MapGet("/status", (MeterService meter) => ToDto(meter.Snapshot));
 
@@ -89,6 +105,100 @@ api.MapPost("/setting", async (SettingRequest req, MeterService meter) =>
     {
         return Results.Conflict(new ApiError(ex.Message));
     }
+});
+
+// ── Debug page ──
+api.MapGet("/debug/log", (long? after, TrafficLog traffic) =>
+    new TrafficPage([.. traffic.Since(after ?? 0)], traffic.RecordRx));
+
+api.MapPost("/debug/clear", (TrafficLog traffic) => { traffic.Clear(); return Results.NoContent(); });
+
+api.MapPost("/debug/record", (RecordRequest req, TrafficLog traffic) => { traffic.RecordRx = req.Rx; return Results.NoContent(); });
+
+// Sends text as typed, for testing the protocol by hand. Printable ASCII only, plus an optional line ending.
+api.MapPost("/debug/send", async (RawSendRequest req, MeterService meter) =>
+{
+    string text = req.Text ?? "";
+    if (text.Length is 0 or > 64 || text.Any(ch => ch < 0x20 || ch > 0x7E))
+        return Results.BadRequest(new ApiError("Type 1 to 64 plain characters."));
+    string ending = req.Ending switch { "CR" => "\r", "LF" => "\n", "CRLF" => "\r\n", _ => "" };
+    try
+    {
+        await meter.SendRawAsync(System.Text.Encoding.ASCII.GetBytes(text + ending));
+        return Results.NoContent();
+    }
+    catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException)
+    {
+        return Results.Conflict(new ApiError(ex.Message));
+    }
+});
+
+api.MapGet("/debug/info", () => new AppInfo(Diagnostics.AppVersion,
+    System.Runtime.InteropServices.RuntimeInformation.OSDescription, UpdateChecker.PlatformTag,
+    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GM102WattMeter")));
+
+// Diagnostics zip: GET downloads it (browser mode); POST saves it to Downloads (app window).
+api.MapGet("/diagnostics", (MeterService meter, AppSettings settings, TrafficLog traffic, AppLog log) =>
+    Results.File(Diagnostics.Build(ToDto(meter.Snapshot), settings, traffic, log), "application/zip", Diagnostics.FileName()));
+
+api.MapPost("/diagnostics", (MeterService meter, AppSettings settings, TrafficLog traffic, AppLog log) =>
+{
+    try
+    {
+        string path = Diagnostics.Save(Diagnostics.Build(ToDto(meter.Snapshot), settings, traffic, log));
+        SavedFiles.Add(path);
+        return Results.Ok(new SavedFile(path));
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+    {
+        return Results.Problem(ex.Message);
+    }
+});
+
+// Shows a file this app saved in the system file browser.
+api.MapPost("/reveal", (SavedFile req) =>
+{
+    if (!SavedFiles.Contains(req.Path) || !File.Exists(req.Path)) return Results.NotFound(new ApiError("File not found."));
+    try { SavedFiles.Reveal(req.Path); return Results.NoContent(); }
+    catch (Exception ex) { return Results.Problem(ex.Message); }
+});
+
+// ── Updates ──
+api.MapGet("/update", (CancellationToken ct) => UpdateChecker.CheckAsync(ct));
+
+api.MapPost("/update/download", async (CancellationToken ct) =>
+{
+    var info = await UpdateChecker.CheckAsync(ct);
+    if (info.Asset is null) return Results.NotFound(new ApiError(info.Error ?? "No download for this system in the latest release."));
+    try
+    {
+        string path = await UpdateChecker.DownloadAsync(info.Asset, ct);
+        SavedFiles.Add(path);
+        return Results.Ok(new SavedFile(path));
+    }
+    catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException)
+    {
+        return Results.Problem(ex.Message);
+    }
+});
+
+// Display preferences are kept in the settings file rather than browser storage,
+// because the app's local address (and so its storage) changes on every run.
+api.MapGet("/prefs", (AppSettings settings) =>
+    settings.UiPrefs is { } p ? Results.Text(p.GetRawText(), "application/json") : Results.NoContent());
+
+api.MapPost("/prefs", async (HttpContext ctx, AppSettings settings) =>
+{
+    if (ctx.Request.ContentLength is > 16_384) return Results.StatusCode(413);
+    try
+    {
+        using var doc = await JsonDocument.ParseAsync(ctx.Request.Body);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object) return Results.BadRequest(new ApiError("Expected an object."));
+        settings.UiPrefs = doc.RootElement.Clone();
+        settings.Save();
+        return Results.NoContent();
+    }
+    catch (JsonException) { return Results.BadRequest(new ApiError("Not valid JSON.")); }
 });
 
 // Live readings as Server-Sent Events, at most 20 updates a second.
@@ -150,8 +260,8 @@ else
             .SetLogVerbosity(0)
             .SetTitle("GM-102 SWR & Wattmeter")
             .SetUseOsDefaultSize(false)
-            .SetSize(580, 560)
-            .SetMinSize(360, 420)
+            .SetSize(920, 640)
+            .SetMinSize(420, 480)
             .Center()
             .Load(new Uri(url));
         string icon = Path.Combine(AppContext.BaseDirectory, "wwwroot", "icon.png");
@@ -172,7 +282,7 @@ else
 await app.Services.GetRequiredService<MeterService>().DisposeAsync();
 
 static StatusDto ToDto(MeterSnapshot s) => new(
-    s.State, s.PortName, s.Error, s.FrameCount, s.LastFrameAt,
+    s.State, s.PortName, s.Error, s.FrameCount, s.LastFrameAt, s.LastRawFrame, s.DiscardedBytes,
     s.Status is { } st ? new ReadingDto(
         st.ForwardWatts, st.ReflectedWatts, Math.Round(st.NetWatts, 1), Round(st.Swr, 2),
         Round(st.ReturnLossDb, 1), s.PeakForwardWatts,
@@ -186,7 +296,31 @@ static double? Round(double? v, int digits) => v is { } x ? Math.Round(x, digits
 
 namespace GM102.App
 {
-    public sealed record PortList(IReadOnlyList<string> Ports);
+    public sealed record PortList(IReadOnlyList<PortInfo> Ports);
+    public sealed record ProbeResult(string? Found, IReadOnlyList<string> Notes);
+    public sealed record TrafficPage(IReadOnlyList<GM102.Core.TrafficEntry> Entries, bool RecordingRx);
+    public sealed record RecordRequest(bool Rx);
+    public sealed record RawSendRequest(string? Text, string? Ending);
+    public sealed record SavedFile(string Path);
+    public sealed record AppInfo(string Version, string Os, string Platform, string SettingsFolder);
+
+    /// <summary>Files this run saved, so /api/reveal can't be pointed anywhere else.</summary>
+    public static class SavedFiles
+    {
+        private static readonly HashSet<string> Paths = [];
+        public static void Add(string path) { lock (Paths) Paths.Add(path); }
+        public static bool Contains(string path) { lock (Paths) return Paths.Contains(path); }
+
+        public static void Reveal(string path)
+        {
+            if (OperatingSystem.IsWindows())
+                System.Diagnostics.Process.Start("explorer.exe", ["/select,", path]);
+            else if (OperatingSystem.IsMacOS())
+                System.Diagnostics.Process.Start("open", ["-R", path]);
+            else
+                System.Diagnostics.Process.Start("xdg-open", [Path.GetDirectoryName(path)!]);
+        }
+    }
     public sealed record ConnectRequest(string Port);
     public sealed record SettingRequest(string Tag, int Value);
     public sealed record SettingResult(string Sent);
@@ -206,12 +340,20 @@ namespace GM102.App
 
     public sealed record StatusDto(
         ConnectionState State, string? Port, string? Error, long Frames, DateTimeOffset? LastFrameAt,
+        string? LastRawFrame, long DiscardedBytes,
         ReadingDto? Reading, MeterSettingsDto? Settings);
 
     [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
         UseStringEnumConverter = true)]
     [JsonSerializable(typeof(StatusDto))]
     [JsonSerializable(typeof(PortList))]
+    [JsonSerializable(typeof(ProbeResult))]
+    [JsonSerializable(typeof(TrafficPage))]
+    [JsonSerializable(typeof(RecordRequest))]
+    [JsonSerializable(typeof(RawSendRequest))]
+    [JsonSerializable(typeof(SavedFile))]
+    [JsonSerializable(typeof(AppInfo))]
+    [JsonSerializable(typeof(UpdateInfo))]
     [JsonSerializable(typeof(ConnectRequest))]
     [JsonSerializable(typeof(SettingRequest))]
     [JsonSerializable(typeof(SettingResult))]

@@ -11,6 +11,9 @@ public sealed class Gm102FrameReader
     private const int MaxBuffer = 4 * Gm102Parser.FrameLength;
     private readonly StringBuilder _buffer = new();
 
+    /// <summary>The text of the last frame that parsed, for diagnostics.</summary>
+    public string? LastFrame { get; private set; }
+
     /// <summary>Count of bytes thrown away because they weren't part of a valid frame.</summary>
     public long DiscardedBytes { get; private set; }
 
@@ -42,6 +45,7 @@ public sealed class Gm102FrameReader
             if (Gm102Parser.TryParse(candidate, out var status))
             {
                 found.Add(status);
+                LastFrame = candidate;
                 _buffer.Remove(0, Gm102Parser.FrameLength);
             }
             else

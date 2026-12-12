@@ -37,7 +37,7 @@
     <Exec Command="npm ci" WorkingDirectory="../../ui" Condition="!Exists('../../ui/node_modules')" />
     <Exec Command="npm run build" WorkingDirectory="../../ui" />
     <ItemGroup>
-      <Content Include="wwwroot/app.js" CopyToOutputDirectory="PreserveNewest" Exclude="@(Content)" />
+      <Content Include="wwwroot/**" CopyToOutputDirectory="PreserveNewest" Exclude="@(Content)" />
     </ItemGroup>
   </Target>
 </Project>

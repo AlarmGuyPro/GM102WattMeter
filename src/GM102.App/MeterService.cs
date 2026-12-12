@@ -4,7 +4,7 @@ using GM102.Core;
 namespace GM102.App;
 
 /// <summary>Holds the one active meter session and remembers the last port.</summary>
-public sealed class MeterService(AppSettings settings, ILogger<MeterService> log) : IAsyncDisposable
+public sealed class MeterService(AppSettings settings, TrafficLog traffic, ILogger<MeterService> log) : IAsyncDisposable
 {
     private readonly SemaphoreSlim _lock = new(1, 1);
     private MeterSession? _session;
@@ -23,7 +23,7 @@ public sealed class MeterService(AppSettings settings, ILogger<MeterService> log
             Func<IMeterTransport> factory = port == SimulatedTransport.PortName
                 ? () => new SimulatedTransport()
                 : () => new SerialTransport(port);
-            var session = new MeterSession(port, factory);
+            var session = new MeterSession(port, factory, log: traffic);
             session.Changed += s => Changed?.Invoke(s);
             _session = session;
             session.Start();
@@ -50,6 +50,12 @@ public sealed class MeterService(AppSettings settings, ILogger<MeterService> log
     public Task SendAsync(string command) =>
         (_session ?? throw new InvalidOperationException("The meter isn't connected.")).SendAsync(command);
 
+    public Task SendRawAsync(byte[] data) =>
+        (_session ?? throw new InvalidOperationException("The meter isn't connected.")).SendRawAsync(data);
+
+    /// <summary>The port in use, or null when disconnected.</summary>
+    public string? ActivePort => _session?.Snapshot.PortName;
+
     private async Task DisconnectCoreAsync()
     {
         if (_session is null) return;
@@ -73,6 +79,9 @@ public sealed class AppSettings
 
     public string? LastPort { get; set; }
 
+    /// <summary>The UI's display preferences, stored as the JSON the UI sent.</summary>
+    public JsonElement? UiPrefs { get; set; }
+
     public static AppSettings Load()
     {
         try
@@ -84,7 +93,14 @@ public sealed class AppSettings
         return new();
     }
 
+    private static readonly object SaveLock = new();
+
     public void Save()
+    {
+        lock (SaveLock) SaveCore();
+    }
+
+    private void SaveCore()
     {
         try
         {

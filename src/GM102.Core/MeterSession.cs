@@ -12,7 +12,9 @@ public sealed record MeterSnapshot(
     double? PeakForwardWatts,
     DateTimeOffset? LastFrameAt,
     long FrameCount,
-    string? Error);
+    string? Error,
+    string? LastRawFrame = null,
+    long DiscardedBytes = 0);
 
 /// <summary>
 /// Owns one connection to a GM-102: reads frames, keeps the latest status,
@@ -27,6 +29,7 @@ public sealed class MeterSession : IAsyncDisposable
 
     private readonly Func<IMeterTransport> _transportFactory;
     private readonly TimeProvider _time;
+    private readonly TrafficLog _log;
     private readonly object _gate = new();
     private readonly CancellationTokenSource _cts = new();
     private readonly SemaphoreSlim _writeLock = new(1, 1);
@@ -42,10 +45,11 @@ public sealed class MeterSession : IAsyncDisposable
     /// <summary>Raised on every new frame and every state change. Called on a background thread.</summary>
     public event Action<MeterSnapshot>? Changed;
 
-    public MeterSession(string portName, Func<IMeterTransport> transportFactory, TimeProvider? time = null)
+    public MeterSession(string portName, Func<IMeterTransport> transportFactory, TimeProvider? time = null, TrafficLog? log = null)
     {
         _transportFactory = transportFactory;
         _time = time ?? TimeProvider.System;
+        _log = log ?? new TrafficLog(100);
         _snapshot = new MeterSnapshot(ConnectionState.Disconnected, portName, null, null, null, 0, null);
     }
 
@@ -67,11 +71,24 @@ public sealed class MeterSession : IAsyncDisposable
     public void Start() => _loop ??= Task.Run(() => RunAsync(_cts.Token));
 
     /// <summary>Sends a command built by <see cref="Gm102Commands"/>.</summary>
-    public async Task SendAsync(string command, CancellationToken ct = default)
+    public Task SendAsync(string command, CancellationToken ct = default) =>
+        SendRawAsync(Gm102Commands.Encode(command), ct);
+
+    /// <summary>Sends bytes as they are. Used by the Debug page.</summary>
+    public async Task SendRawAsync(byte[] data, CancellationToken ct = default)
     {
         var transport = _transport ?? throw new InvalidOperationException("The meter isn't connected.");
         await _writeLock.WaitAsync(ct);
-        try { await transport.WriteAsync(Gm102Commands.Encode(command), ct); }
+        try
+        {
+            await transport.WriteAsync(data, ct);
+            _log.Tx(data);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log.Error($"Send failed: {ex.Message}");
+            throw;
+        }
         finally { _writeLock.Release(); }
     }
 
@@ -86,8 +103,10 @@ public sealed class MeterSession : IAsyncDisposable
             {
                 Update(s => s with { State = ConnectionState.Connecting, Error = null });
                 transport = _transportFactory();
+                _log.Info($"Opening {transport.Name}");
                 await transport.OpenAsync(ct);
                 _transport = transport;
+                _log.Info($"Opened {transport.Name}");
                 Update(s => s with { State = ConnectionState.Connected, PortName = transport.Name });
 
                 using var staleTimer = new PeriodicTimer(TimeSpan.FromMilliseconds(500), _time);
@@ -97,8 +116,13 @@ public sealed class MeterSession : IAsyncDisposable
                 {
                     int n = await transport.ReadAsync(buffer, ct);
                     if (n == 0) throw new IOException("The meter closed the connection.");
-                    foreach (var status in reader.Push(buffer.AsSpan(0, n)))
-                        OnFrame(status);
+                    _log.Rx(buffer.AsSpan(0, n));
+                    long discardedBefore = reader.DiscardedBytes;
+                    var frames = reader.Push(buffer.AsSpan(0, n));
+                    if (reader.DiscardedBytes > discardedBefore)
+                        _log.Info($"Skipped {reader.DiscardedBytes - discardedBefore} byte(s) that weren't part of a status string");
+                    foreach (var status in frames)
+                        OnFrame(status, reader.LastFrame, reader.DiscardedBytes);
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -107,6 +131,7 @@ public sealed class MeterSession : IAsyncDisposable
             }
             catch (Exception ex)
             {
+                _log.Error(ex.Message);
                 Update(s => s with { State = ConnectionState.Error, Error = ex.Message });
             }
             finally
@@ -121,6 +146,7 @@ public sealed class MeterSession : IAsyncDisposable
             try { await Task.Delay(RetryDelay, _time, ct); }
             catch (OperationCanceledException) { break; }
         }
+        _log.Info("Disconnected");
         Update(s => s with { State = ConnectionState.Disconnected });
     }
 
@@ -140,7 +166,7 @@ public sealed class MeterSession : IAsyncDisposable
         catch (ObjectDisposedException) { }
     }
 
-    private void OnFrame(Gm102Status status)
+    private void OnFrame(Gm102Status status, string? raw, long discarded)
     {
         var now = _time.GetUtcNow();
         Update(s =>
@@ -158,6 +184,8 @@ public sealed class MeterSession : IAsyncDisposable
                 LastFrameAt = now,
                 FrameCount = s.FrameCount + 1,
                 Error = null,
+                LastRawFrame = raw,
+                DiscardedBytes = discarded,
             };
         });
     }

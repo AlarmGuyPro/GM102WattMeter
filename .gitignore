@@ -486,3 +486,6 @@ src/GM102.App/wwwroot/app.js
 src/GM102.App/wwwroot/app.js.LEGAL.txt
 node_modules/
 out/
+src/GM102.App/wwwroot/app.css
+src/GM102.App/wwwroot/app.css.LEGAL.txt
+src/GM102.App/wwwroot/fonts/

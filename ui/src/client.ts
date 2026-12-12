@@ -1,6 +1,7 @@
 // The panel talks to its backend only through MeterClient, so the same panel
 // runs in the standalone app (fetch + Server-Sent Events) and, later, inside
-// Zeus (callBackend).
+// Zeus (callBackend). The debug and app extras are optional: a host that
+// doesn't offer them just hides those screens.
 
 export type ConnectionState = "Disconnected" | "Connecting" | "Connected" | "Stale" | "Error";
 
@@ -29,47 +30,111 @@ export interface MeterStatus {
   error: string | null;
   frames: number;
   lastFrameAt: string | null;
+  lastRawFrame: string | null;
+  discardedBytes: number;
   reading: Reading | null;
   settings: MeterSettings | null;
 }
 
+export interface PortInfo {
+  name: string;
+  description: string | null;
+  manufacturer: string | null;
+  vid: string | null;
+  pid: string | null;
+  serialNumber: string | null;
+  likelyMeter: boolean;
+}
+
+export type TrafficKind = "Rx" | "Tx" | "Info" | "Error";
+export interface TrafficEntry { seq: number; at: string; kind: TrafficKind; text: string; hex: string | null }
+
+export interface UpdateInfo {
+  current: string;
+  latest: string | null;
+  updateAvailable: boolean;
+  releaseUrl: string | null;
+  notes: string | null;
+  asset: { name: string; url: string; size: number } | null;
+  error: string | null;
+}
+
+export interface AppInfo { version: string; os: string; platform: string; settingsFolder: string }
+
+/** Extras the standalone app offers: the Debug page, diagnostics and updates. */
+export interface AppExtras {
+  probePorts(): Promise<{ found: string | null; notes: string[] }>;
+  trafficSince(after: number): Promise<{ entries: TrafficEntry[]; recordingRx: boolean }>;
+  clearTraffic(): Promise<void>;
+  setRecordRx(on: boolean): Promise<void>;
+  sendRaw(text: string, ending: "" | "CR" | "LF" | "CRLF"): Promise<void>;
+  /** Saves the diagnostics zip and returns where it went. */
+  saveDiagnostics(): Promise<string>;
+  /** Shows a file the app saved in the system file browser. */
+  reveal(path: string): Promise<void>;
+  appInfo(): Promise<AppInfo>;
+  checkUpdate(): Promise<UpdateInfo>;
+  /** Downloads the latest release for this system and returns where it went. */
+  downloadUpdate(): Promise<string>;
+}
+
 export interface MeterClient {
-  listPorts(): Promise<string[]>;
+  listPorts(): Promise<PortInfo[]>;
   connect(port: string): Promise<void>;
   disconnect(): Promise<void>;
   setSetting(tag: SettingTag, value: number): Promise<void>;
+  /** Saved display preferences (theme, mode, colours), or null if none are saved. */
+  loadPrefs(): Promise<unknown | null>;
+  savePrefs(prefs: unknown): Promise<void>;
   /** Calls back with every status update; returns an unsubscribe function. */
   subscribe(onStatus: (s: MeterStatus) => void, onLost: () => void): () => void;
+  extras?: AppExtras;
 }
+
+export const SIMULATOR = "Simulator";
 
 /** Client for the standalone app's local HTTP API. */
 export function createHttpClient(base = "/api"): MeterClient {
-  async function post(path: string, body?: unknown) {
+  async function call<T = void>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
     const res = await fetch(`${base}/${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-GM102": "1" },
+      method,
+      headers: method === "POST" ? { "Content-Type": "application/json", "X-GM102": "1" } : undefined,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!res.ok) {
       let msg = `${res.status} ${res.statusText}`;
-      try { msg = (await res.json()).error ?? msg; } catch { /* not JSON */ }
+      try { const j = await res.json(); msg = j.error ?? j.detail ?? j.title ?? msg; } catch { /* not JSON */ }
       throw new Error(msg);
     }
+    if (res.status === 204) return undefined as T;
+    const text = await res.text();
+    return (text ? JSON.parse(text) : undefined) as T;
   }
 
   return {
-    async listPorts() {
-      const res = await fetch(`${base}/ports`);
-      return (await res.json()).ports as string[];
-    },
-    connect: (port) => post("connect", { port }),
-    disconnect: () => post("disconnect"),
-    setSetting: (tag, value) => post("setting", { tag, value }),
+    async listPorts() { return (await call<{ ports: PortInfo[] }>("GET", "ports")).ports; },
+    connect: (port) => call("POST", "connect", { port }),
+    disconnect: () => call("POST", "disconnect"),
+    setSetting: (tag, value) => call("POST", "setting", { tag, value }),
+    loadPrefs: () => call<unknown>("GET", "prefs").then((p) => p ?? null),
+    savePrefs: (prefs) => call("POST", "prefs", prefs),
     subscribe(onStatus, onLost) {
       const es = new EventSource(`${base}/stream`);
       es.onmessage = (e) => onStatus(JSON.parse(e.data));
       es.onerror = () => onLost(); // EventSource reconnects by itself
       return () => es.close();
+    },
+    extras: {
+      probePorts: () => call("POST", "ports/probe"),
+      trafficSince: (after) => call("GET", `debug/log?after=${after}`),
+      clearTraffic: () => call("POST", "debug/clear"),
+      setRecordRx: (on) => call("POST", "debug/record", { rx: on }),
+      sendRaw: (text, ending) => call("POST", "debug/send", { text, ending }),
+      saveDiagnostics: async () => (await call<{ path: string }>("POST", "diagnostics")).path,
+      reveal: (path) => call("POST", "reveal", { path }),
+      appInfo: () => call("GET", "debug/info"),
+      checkUpdate: () => call("GET", "update"),
+      downloadUpdate: async () => (await call<{ path: string }>("POST", "update/download")).path,
     },
   };
 }

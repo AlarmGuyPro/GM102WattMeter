@@ -49,6 +49,7 @@ public sealed class SimulatedTransport : IMeterTransport
         {
             foreach (byte b in data.Span)
             {
+                if (b < 0x20) { _cmd.Clear(); continue; } // line endings end a command
                 _cmd.Add(b);
                 TryApply();
             }

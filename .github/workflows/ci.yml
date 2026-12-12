@@ -60,9 +60,40 @@ jobs:
           npm ci
           npm run build
       - name: Publish
-        run: dotnet publish src/GM102.App -c Release -r ${{ matrix.rid }} -o out/GM102WattMeter-${{ matrix.rid }}
+        shell: bash
+        run: |
+          VERSION_ARG=""
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VERSION_ARG="-p:Version=${GITHUB_REF_NAME#v}"; fi
+          dotnet publish src/GM102.App -c Release -r ${{ matrix.rid }} $VERSION_ARG -o out/GM102WattMeter-${{ matrix.rid }}
+      - name: Zip (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path out/GM102WattMeter-${{ matrix.rid }}/* -DestinationPath out/GM102WattMeter-${{ matrix.rid }}.zip
+      - name: Zip (macOS and Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: cd out/GM102WattMeter-${{ matrix.rid }} && zip -r -X ../GM102WattMeter-${{ matrix.rid }}.zip .
       - uses: actions/upload-artifact@v7
         with:
           name: GM102WattMeter-${{ matrix.rid }}
-          path: out/GM102WattMeter-${{ matrix.rid }}
+          path: out/GM102WattMeter-${{ matrix.rid }}.zip
           if-no-files-found: error
+
+  release:
+    # Tagging vX.Y.Z publishes a GitHub release; the app's "Check for updates" reads it.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l dist
+          gh release create "$GITHUB_REF_NAME" dist/*.zip --repo "$GITHUB_REPOSITORY" --title "GM-102 Watt Meter $GITHUB_REF_NAME" --generate-notes
