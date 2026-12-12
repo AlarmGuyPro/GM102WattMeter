@@ -1,0 +1,91 @@
+# GM-102 Watt Meter
+
+A desktop app for the **GM-102 SWR & Wattmeter** kit. It runs on Windows, macOS and Linux and talks to
+the meter over its USB serial port. It shows forward and reflected power, SWR and return loss live,
+and lets you change the meter's own settings (meter face, scales, peak hold, screen saver) from the PC.
+
+![Main window](docs/screenshots/main-light.png)
+
+A built-in **simulator** lets you try the app with no meter connected.
+
+## Running it
+
+Download the build for your system from the latest GitHub Actions run (**Actions › Build and test ›
+Artifacts**), unzip it, and run `GM102WattMeter` (`GM102WattMeter.exe` on Windows). The download
+includes everything it needs; you don't have to install .NET.
+
+| System | Notes |
+|---|---|
+| Windows 10/11 | Uses the built-in WebView2. The meter shows up as a COM port. |
+| macOS | The meter is `/dev/cu.usbmodem…`. The build isn't signed yet, so the first time, right-click the app and choose **Open**. |
+| Linux | Needs `libwebkit2gtk-4.1-0` and `libnotify4` (`sudo apt install libwebkit2gtk-4.1-0 libnotify4`). The meter is `/dev/ttyACM0`; add yourself to the `dialout` group to open it. |
+
+Options:
+
+- `--browser` opens the app in your web browser instead of its own window.
+- `--no-window` runs only the local server and prints its address.
+- `--http-port N` uses a fixed local port (the default picks a free one).
+
+If the app window can't open (for example, WebKitGTK is missing on Linux), the app opens in your web
+browser instead. The app only listens on `127.0.0.1`.
+
+## How it's built
+
+```
+src/GM102.Protocol   Parses the meter's status string and builds setting commands. Pure C#, no dependencies.
+src/GM102.Core       The connection: frames, reconnects, stale detection, simulator. Pure C#.
+src/GM102.App        The desktop app: serial port, local HTTP API, Photino window.
+ui/                  The React meter panel (esbuild). Uses only Zeus design tokens.
+tests/               Protocol tests (xUnit).
+```
+
+`GM102.Protocol`, `GM102.Core` and the React panel are written to be reused as-is by the Zeus plugin,
+which is the next step. They contain no native code, which the Zeus community catalog requires.
+
+### Building from source
+
+You need the .NET 10 SDK and Node.js 22.
+
+```sh
+dotnet test                       # protocol tests
+dotnet run --project src/GM102.App
+```
+
+The first build runs `npm ci` and `npm run build` in `ui/` for you. After changing the UI, run
+`npm run build` in `ui/` again.
+
+Self-contained single-file builds:
+
+```sh
+dotnet publish src/GM102.App -c Release -r win-x64     # or linux-x64, osx-arm64, osx-x64
+```
+
+## The meter's protocol
+
+From the GM-102 manual (rev 1.6, page 11). The meter keeps sending one 48-character status string:
+
+```
+PFxxxx.xPRyyyy.yMTaSFbSRcPIdPTeHPfHTggSShhDEiMSj
+```
+
+| Tag | Meaning | Values |
+|---|---|---|
+| PF / PR | Forward / reflected power | 6 characters, one decimal, watts |
+| MT | Meter face | 0 needle, 1 bar graphs |
+| SF / SR | Forward / reflected scale | 0, 1, 2 = 20/200/2000 W (10/100/1000 W on the alternate range) |
+| PI | Needle shows | 0 forward, 1 reflected |
+| PT | Reading mode | 0 normal, 1 peak hold |
+| HP | Peak hold type | 0 hardware, 1 firmware |
+| HT | Firmware peak hold time | 00–19 = 100–2000 ms |
+| SS | Screen saver | 00–15 seconds, 00 = off |
+| DE | Screen saver wakes on | 0 touch or power, 1 touch only |
+| MS | Scale range (read-only) | 0 = 20/200/2K, 1 = 10/100/1K |
+
+Every setting except MS can be changed by sending its tag and value, for example `MT1` or `SF2`.
+SWR is worked out in the app from forward and reflected power.
+
+See [docs/HARDWARE-TESTING.md](docs/HARDWARE-TESTING.md) for what still needs checking on a real meter.
+
+## License
+
+GPL-2.0-or-later, the same as the KQ4WLR Zeus plugins.

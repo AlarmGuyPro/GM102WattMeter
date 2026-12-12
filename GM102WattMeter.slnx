@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GM102.App/GM102.App.csproj" />
+    <Project Path="src/GM102.Core/GM102.Core.csproj" />
+    <Project Path="src/GM102.Protocol/GM102.Protocol.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GM102.Protocol.Tests/GM102.Protocol.Tests.csproj" />
+  </Folder>
+</Solution>

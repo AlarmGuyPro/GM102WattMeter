@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure managed, no package dependencies: shared unchanged by the standalone
+       app and the Zeus plugin (the catalog rebuilds from source and rejects
+       P/Invoke, so nothing native may live here). -->
+  <PropertyGroup>
+    <RootNamespace>GM102.Protocol</RootNamespace>
+  </PropertyGroup>
+</Project>

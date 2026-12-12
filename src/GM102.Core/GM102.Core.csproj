@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Connection logic shared by the app and the Zeus plugin. Pure managed with
+       no package dependencies; the serial port itself is supplied by the host
+       through IMeterTransport, because the app and Zeus open ports differently. -->
+  <ItemGroup>
+    <ProjectReference Include="../GM102.Protocol/GM102.Protocol.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>GM102WattMeter</AssemblyName>
+    <RootNamespace>GM102.App</RootNamespace>
+    <!-- Photino 4 lists net8/net9 targets; it runs unchanged on net10. -->
+    <NoWarn>$(NoWarn);NU1701</NoWarn>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+
+    <!-- Release builds: one self-contained file per platform, no .NET install needed. -->
+    <SelfContained Condition="'$(RuntimeIdentifier)' != ''">true</SelfContained>
+    <PublishSingleFile Condition="'$(RuntimeIdentifier)' != ''">true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+
+    <ApplicationIcon Condition="Exists('wwwroot/favicon.ico')">wwwroot/favicon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Photino.NET" Version="4.0.16" />
+    <PackageReference Include="System.IO.Ports" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The UI is served from beside the executable, in dev builds as well as published ones.
+         wwwroot/app.js is built from ../../ui (npm run build). -->
+    <Content Update="wwwroot/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../GM102.Core/GM102.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Build the UI on first build so a fresh clone runs with just `dotnet run`. -->
+  <Target Name="BuildUi" BeforeTargets="BeforeBuild" Condition="!Exists('wwwroot/app.js')">
+    <Exec Command="npm ci" WorkingDirectory="../../ui" Condition="!Exists('../../ui/node_modules')" />
+    <Exec Command="npm run build" WorkingDirectory="../../ui" />
+    <ItemGroup>
+      <Content Include="wwwroot/app.js" CopyToOutputDirectory="PreserveNewest" Exclude="@(Content)" />
+    </ItemGroup>
+  </Target>
+</Project>

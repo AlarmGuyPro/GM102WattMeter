@@ -1,0 +1,68 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: UI typecheck and build
+        working-directory: ui
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+      - name: .NET tests
+        run: dotnet test -c Release
+
+  publish:
+    needs: test
+    name: ${{ matrix.rid }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, os: windows-2025 }
+          - { rid: linux-x64, os: ubuntu-24.04 }
+          - { rid: osx-arm64, os: macos-15 }
+          - { rid: osx-x64, os: macos-15 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Build UI
+        working-directory: ui
+        run: |
+          npm ci
+          npm run build
+      - name: Publish
+        run: dotnet publish src/GM102.App -c Release -r ${{ matrix.rid }} -o out/GM102WattMeter-${{ matrix.rid }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: GM102WattMeter-${{ matrix.rid }}
+          path: out/GM102WattMeter-${{ matrix.rid }}
+          if-no-files-found: error
