@@ -11,10 +11,11 @@ manual and need a real meter to confirm.
 3. **Whether commands need a terminator** (CR, LF, or nothing). The app sends the bare 3 or 4 bytes,
    as the manual shows (`MT1`). If settings don't change on the meter, try adding a CR in
    `Gm102Commands.Encode`.
-4. **Whether `DE` can be set remotely.** The manual says "the first eight parameters" can be changed,
+4. **The Digital meter face code.** The manual's protocol table lists MT 0 (needle) and 1 (bar graphs) only, but firmware 1.1.x+ has a Digital face. The app assumes `MT2`. Put the meter on Digital and check the app still reads it.
+5. **Whether `DE` can be set remotely.** The manual says "the first eight parameters" can be changed,
    but that sentence seems to predate the DE field. The app offers it; check that it works.
-5. **Power field padding.** The app accepts zero-padded (`0012.3`) and space-padded (`  12.3`) values.
-6. **DTR/RTS.** The app opens the port with DTR on and RTS off. On the ESP32-S3, the wrong DTR/RTS
+6. **Power field padding.** The app accepts zero-padded (`0012.3`) and space-padded (`  12.3`) values.
+7. **DTR/RTS.** The app opens the port with DTR on and RTS off. On the ESP32-S3, the wrong DTR/RTS
    combination can reset the chip. If the meter restarts when the app connects, this is why.
 
 ## Test steps

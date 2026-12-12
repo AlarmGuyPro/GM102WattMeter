@@ -46,8 +46,8 @@ public static class Gm102Commands
         command = null;
         int max = tag switch
         {
-            "MT" or "PI" or "PT" or "HP" or "DE" => 1,
-            "SF" or "SR" => 2,
+            "PI" or "PT" or "HP" or "DE" => 1,
+            "MT" or "SF" or "SR" => 2,
             _ => -1,
         };
         try

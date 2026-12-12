@@ -71,7 +71,7 @@ PFxxxx.xPRyyyy.yMTaSFbSRcPIdPTeHPfHTggSShhDEiMSj
 | Tag | Meaning | Values |
 |---|---|---|
 | PF / PR | Forward / reflected power | 6 characters, one decimal, watts |
-| MT | Meter face | 0 needle, 1 bar graphs |
+| MT | Meter face | 0 needle, 1 bar graphs, 2 digital (assumed; not in the manual's table) |
 | SF / SR | Forward / reflected scale | 0, 1, 2 = 20/200/2000 W (10/100/1000 W on the alternate range) |
 | PI | Needle shows | 0 forward, 1 reflected |
 | PT | Reading mode | 0 normal, 1 peak hold |

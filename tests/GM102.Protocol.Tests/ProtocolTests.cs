@@ -42,7 +42,7 @@ public class ParserTests
     }
 
     [Theory]
-    [InlineData("PF0100.0PR0004.0MT2SF1SR0PI0PT1HP1HT04SS10DE1MS0")] // MT out of range
+    [InlineData("PF0100.0PR0004.0MT3SF1SR0PI0PT1HP1HT04SS10DE1MS0")] // MT out of range
     [InlineData("PF0100.0PR0004.0MT1SF3SR0PI0PT1HP1HT04SS10DE1MS0")] // SF out of range
     [InlineData("PF0100.0PR0004.0MT1SF1SR0PI0PT1HP1HT20SS10DE1MS0")] // HT > 19
     [InlineData("PF0100.0PR0004.0MT1SF1SR0PI0PT1HP1HT04SS16DE1MS0")] // SS > 15
@@ -51,6 +51,10 @@ public class ParserTests
     [InlineData("PF0100.0PR0004.0MT1SF1SR0PI0PT1HP1HT04SS10DE1")]    // short
     [InlineData("")]
     public void RejectsBadFrames(string frame) => Assert.False(Gm102Parser.TryParse(frame, out _));
+
+    [Fact]
+    public void AcceptsDigitalFace() =>
+        Assert.Equal(MeterType.Digital, Gm102Parser.Parse("PF0100.0PR0004.0MT2SF1SR0PI0PT1HP1HT04SS10DE1MS0").MeterType);
 
     [Fact]
     public void FormatterRoundTrips()
@@ -143,7 +147,7 @@ public class TryBuildTests
 
     [Theory]
     [InlineData("MS", 0)]  // read-only
-    [InlineData("MT", 2)]
+    [InlineData("MT", 3)]
     [InlineData("SF", -1)]
     [InlineData("HT", 50)]
     [InlineData("XX", 0)]

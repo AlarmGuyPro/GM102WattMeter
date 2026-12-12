@@ -43,7 +43,7 @@ public static class Gm102Parser
         if (!TryPower(frame.Slice(starts[0], 6), out double fwd)) return false;
         if (!TryPower(frame.Slice(starts[1], 6), out double refl)) return false;
 
-        if (!TryDigit(frame[starts[2]], 1, out int mt)) return false;
+        if (!TryDigit(frame[starts[2]], 2, out int mt)) return false;
         if (!TryDigit(frame[starts[3]], 2, out int sf)) return false;
         if (!TryDigit(frame[starts[4]], 2, out int sr)) return false;
         if (!TryDigit(frame[starts[5]], 1, out int pi)) return false;

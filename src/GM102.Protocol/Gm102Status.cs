@@ -1,7 +1,9 @@
 namespace GM102.Protocol;
 
 /// <summary>Meter face shown on the GM-102 display (field MT).</summary>
-public enum MeterType { Needle = 0, BarGraphs = 1 }
+/// <remarks>The manual's protocol table lists only 0 and 1, but firmware 1.1.x and later
+/// also has a full-screen Digital face; 2 is assumed for it until confirmed on hardware.</remarks>
+public enum MeterType { Needle = 0, BarGraphs = 1, Digital = 2 }
 
 /// <summary>Full-scale setting for a power meter (fields SF and SR).</summary>
 /// <remarks>The actual wattage depends on <see cref="ScaleRange"/>: Low/Mid/High is

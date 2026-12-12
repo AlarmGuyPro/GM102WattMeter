@@ -274,7 +274,7 @@ function SettingsPanel({ client, settings, enabled }: { client: MeterClient; set
     <section className={c("settings")} aria-label="Meter settings">
       <h2 className={c("settings-title")}>Meter settings</h2>
       <p className={c("note")}>These change the GM-102 itself, the same as its front panel.{!enabled && " Connect to the meter to change them."}</p>
-      <Seg tag="MT" label="Meter face" choices={opts(["Needle", "Bar graphs"])} />
+      <Seg tag="MT" label="Meter face" choices={opts(["Needle", "Bar graphs", "Digital"])} />
       <Seg tag="PI" label="Needle shows" choices={opts(["Forward", "Reflected"])} />
       <Seg tag="SF" label="Forward scale" choices={opts(scales)} />
       <Seg tag="SR" label="Reflected scale" choices={opts(scales)} />

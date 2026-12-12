@@ -68,7 +68,7 @@ public sealed class SimulatedTransport : IMeterTransport
 
         _state = tag switch
         {
-            "MT" when v <= 1 => _state with { MeterType = (MeterType)v },
+            "MT" when v <= 2 => _state with { MeterType = (MeterType)v },
             "SF" when v <= 2 => _state with { ForwardScale = (MeterScale)v },
             "SR" when v <= 2 => _state with { ReflectedScale = (MeterScale)v },
             "PI" when v <= 1 => _state with { AnalogReading = (AnalogReading)v },
