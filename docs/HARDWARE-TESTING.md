@@ -6,11 +6,12 @@ manual and need a real meter to confirm.
 ## Open questions
 
 1. **What ends each status string.** The parser doesn't depend on it (it finds each field by its tag
-   and fixed width), but it's good to know. Capture: connect, then look at the raw bytes (see below).
-2. **How often the meter sends.** The footer shows "Updates N/s".
+   and fixed width), but it's good to know. On the Debug page, tick **Hex** in the traffic log and
+   look at the end of each received line.
+2. **How often the meter sends.** The footer shows "Updates N/s", and the traffic log has timestamps.
 3. **Whether commands need a terminator** (CR, LF, or nothing). The app sends the bare 3 or 4 bytes,
-   as the manual shows (`MT1`). If settings don't change on the meter, try adding a CR in
-   `Gm102Commands.Encode`.
+   as the manual shows (`MT1`). On the Debug page, send `MT1` with **No line ending**, then with
+   **CR**, and watch the meter's face. If only CR works, `Gm102Commands.Encode` needs a CR.
 4. **The Digital meter face code.** The manual's protocol table lists MT 0 (needle) and 1 (bar graphs) only, but firmware 1.1.x+ has a Digital face. The app assumes `MT2`. Put the meter on Digital and check the app still reads it.
 5. **Whether `DE` can be set remotely.** The manual says "the first eight parameters" can be changed,
    but that sentence seems to predate the DE field. The app offers it; check that it works.
@@ -21,7 +22,7 @@ manual and need a real meter to confirm.
 ## Test steps
 
 1. Plug in the meter and start the app. The port should be listed (COMx, `/dev/ttyACM0` or
-   `/dev/cu.usbmodem…`).
+   `/dev/cu.usbmodem…`) and marked GM-102. **Auto-detect** should find it too.
 2. Connect. The status pill goes green and readings appear within a second.
 3. Key the transmitter into a dummy load: forward matches the meter's own display, SWR near 1.0.
 4. Open meter settings (gear) and change each setting. The meter's display should follow, and the
@@ -29,8 +30,10 @@ manual and need a real meter to confirm.
 5. Unplug the USB cable: the app shows an error and retries every 2 seconds. Plug it back in: it
    reconnects by itself.
 6. Close and reopen the app: it reconnects to the same port.
+7. If anything misbehaves, open the Debug page and click **Save diagnostics zip**. It goes to your
+   Downloads folder and has the traffic log, app log, ports and settings.
 
-## Capturing raw bytes
+## Capturing raw bytes without the app
 
 Linux or macOS:
 
