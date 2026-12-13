@@ -37,8 +37,8 @@ Last updated 2026-12-13, after 0.9.0-beta.3.
 - System tray on macOS; tray icon color on alarm.
 - The Zeus community plugin, reusing `GM102.Protocol`, `GM102.Core` and `ui/` (these must stay free
   of P/Invoke; platform calls belong in `GM102.App` only).
-- The repo is to be renamed from `GM102WattMete` to `GM102WattMeter`. After the rename, update the
-  repo name in `UpdateChecker.cs`, the README links and the installer's URLs.
+- The repo was renamed from `GM102WattMete` to `GM102WattMeter` on 2026-12-13. GitHub forwards the
+  old address, which is what betas 1 to 3 use for their update check.
 
 ## How a release is made
 

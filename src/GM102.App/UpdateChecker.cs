@@ -22,7 +22,7 @@ public sealed record UpdateInfo(
 /// </summary>
 public static class UpdateChecker
 {
-    public const string Repo = "AlarmGuyPro/GM102WattMete";
+    public const string Repo = "AlarmGuyPro/GM102WattMeter";
 
     private static readonly HttpClient Http = CreateClient();
 
