@@ -59,7 +59,7 @@ export interface UpdateInfo {
   error: string | null;
 }
 
-export interface AppInfo { version: string; os: string; platform: string; settingsFolder: string }
+export interface AppInfo { version: string; os: string; platform: string; settingsFolder: string; uiConnections?: number }
 
 /** Extras the standalone app offers: the Debug page, diagnostics and updates. */
 export interface AppExtras {

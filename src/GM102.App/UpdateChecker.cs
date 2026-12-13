@@ -59,7 +59,10 @@ public static class UpdateChecker
                 foreach (var a in assets.EnumerateArray())
                 {
                     string name = a.GetProperty("name").GetString() ?? "";
-                    if (name.Contains(PlatformTag, StringComparison.OrdinalIgnoreCase))
+                    if (!name.Contains(PlatformTag, StringComparison.OrdinalIgnoreCase)) continue;
+                    // Windows releases carry both a setup program and a plain zip; prefer the setup program.
+                    bool isSetup = name.EndsWith("-setup.exe", StringComparison.OrdinalIgnoreCase);
+                    if (asset is null || isSetup)
                         asset = new UpdateAsset(name, a.GetProperty("browser_download_url").GetString() ?? "", a.GetProperty("size").GetInt64());
                 }
             return new(current, latest, IsNewer(latest, current), url, notes, asset, null);
