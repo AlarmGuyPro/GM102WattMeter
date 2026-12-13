@@ -31,13 +31,24 @@ and lets you change the meter's own settings (meter face, scales, peak hold, scr
 
 ## Running it
 
-Download the zip for your system from the latest [release](../../releases/latest) (or, between
-releases, from the latest GitHub Actions run under **Actions › Build and test › Artifacts**), unzip it, and run `GM102WattMeter` (`GM102WattMeter.exe` on Windows). The download
-includes everything it needs; you don't have to install .NET.
+**Windows:** download `GM102WattMeter-win-x64-setup.exe` from the latest
+[release](../../releases/latest) and run it. It installs for your user with no admin prompt, adds a
+Start menu shortcut and an uninstaller, and upgrades an earlier install in place. The build isn't
+signed yet, so SmartScreen may ask you to click **More info › Run anyway**.
+
+**macOS and Linux:** download the zip for your system from the latest release, unzip it, and run
+`GM102WattMeter`. A plain `GM102WattMeter-win-x64.zip` is there too if you'd rather not install.
+
+Between releases, the same files are under **Actions › Build and test › Artifacts** on the latest
+run. Nothing else needs installing; .NET is included.
+
+If the window fails to start, the reason is written to `startup-error.log` in the settings folder
+(`%APPDATA%\GM102WattMeter` on Windows). `GM102WattMeter --browser` opens the app in your web
+browser instead.
 
 | System | Notes |
 |---|---|
-| Windows 10/11 | Uses the built-in WebView2. The meter shows up as a COM port. |
+| Windows 10/11 | Uses the WebView2 runtime that ships with Windows; the installer tells you if it is missing. The meter shows up as a COM port. |
 | macOS | The meter is `/dev/cu.usbmodem…`. The build isn't signed yet, so the first time, right-click the app and choose **Open**. |
 | Linux | Needs `libwebkit2gtk-4.1-0` and `libnotify4` (`sudo apt install libwebkit2gtk-4.1-0 libnotify4`). The meter is `/dev/ttyACM0`; add yourself to the `dialout` group to open it. |
 
@@ -77,8 +88,10 @@ The first build runs `npm ci` and `npm run build` in `ui/` for you. After changi
 
 ### Making a release
 
-Push a tag such as `v0.2.0`. CI builds all four systems, zips them as
-`GM102WattMeter-<system>.zip` and creates the GitHub release. The tag sets the app's version, and
+Push a tag such as `v0.2.1`, or create a release with a new tag on GitHub's Releases page. CI builds
+all four systems, zips them as `GM102WattMeter-<system>.zip`, builds the Windows setup program
+(`installer/GM102WattMeter.iss`, Inno Setup) and attaches them to the release. On Windows, CI also
+installs the setup program and checks that the app's window loads the UI. The tag sets the app's version, and
 the app's update check compares against it. The update check uses the public GitHub API, so it only
 finds releases while the repository is public.
 
