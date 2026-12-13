@@ -11,11 +11,14 @@ public sealed record UiStats(double? JsHeapMb, int DomNodes, double UptimeMinute
 /// Records the app's memory use every few minutes so a slow leak shows up over
 /// a long run. Samples are appended to memory-history.csv in the settings
 /// folder (so they survive a crash or restart) and go into the diagnostics zip.
+/// The file prunes itself: samples older than two days are dropped.
 /// </summary>
 public sealed class MemoryMonitor : IDisposable
 {
     public static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
-    private const long MaxFileBytes = 512 * 1024; // about two weeks of samples
+    /// <summary>Samples older than this are dropped from the history file.</summary>
+    public static readonly TimeSpan Keep = TimeSpan.FromDays(2);
+    private const long MaxFileBytes = 256 * 1024; // backstop; two days of samples is about 60 KB
     private const string Header =
         "time_utc,uptime_hours,working_set_mb,private_mb,managed_heap_mb,gc_gen0,gc_gen1,gc_gen2,threads,handles,ui_js_heap_mb,ui_dom_nodes,ui_uptime_min,traffic_entries,frames";
 
@@ -28,6 +31,7 @@ public sealed class MemoryMonitor : IDisposable
     private int _tidyRuns;
     private readonly DateTimeOffset _started = DateTimeOffset.UtcNow;
     private UiStats? _ui;
+    private int _samples;
 
     public MemoryMonitor(Func<(int TrafficEntries, long Frames)> counters, ILogger<MemoryMonitor> log)
     {
@@ -68,7 +72,9 @@ public sealed class MemoryMonitor : IDisposable
             {
                 Directory.CreateDirectory(AppPaths.DataFolder);
                 bool fresh = !File.Exists(_path);
-                if (!fresh && new FileInfo(_path).Length > MaxFileBytes) Trim();
+                // Prune at the first sample and then hourly.
+                if (!fresh && _samples++ % 12 == 0) Prune(DateTimeOffset.UtcNow - Keep);
+                fresh = !File.Exists(_path);
                 File.AppendAllText(_path, (fresh ? Header + "\n" : "") + line + "\n");
             }
         }
@@ -113,12 +119,20 @@ public sealed class MemoryMonitor : IDisposable
             traffic, frames);
     }
 
-    /// <summary>Keeps the newer half of the file.</summary>
-    private void Trim()
+    /// <summary>
+    /// Drops samples older than <paramref name="cutoff"/> (and, as a backstop, the
+    /// older half if the file is still too big). Call with the lock held.
+    /// </summary>
+    private void Prune(DateTimeOffset cutoff)
     {
         string[] lines = File.ReadAllLines(_path);
+        var kept = lines.Skip(1).Where(l =>
+            DateTimeOffset.TryParse(l.AsSpan(0, Math.Max(0, l.IndexOf(','))), CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal, out var at) && at >= cutoff).ToList();
+        if (new FileInfo(_path).Length > MaxFileBytes) kept = kept.Skip(kept.Count / 2).ToList();
+        if (kept.Count == lines.Length - 1 && lines.Length > 0 && lines[0] == Header) return;
         var sb = new StringBuilder(Header).Append('\n');
-        foreach (string l in lines.Skip(Math.Max(1, lines.Length / 2))) sb.Append(l).Append('\n');
+        foreach (string l in kept) sb.Append(l).Append('\n');
         File.WriteAllText(_path, sb.ToString());
     }
 

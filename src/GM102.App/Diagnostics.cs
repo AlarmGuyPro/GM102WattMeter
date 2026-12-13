@@ -34,9 +34,9 @@ public static class Diagnostics
                 "ports.json    serial ports and their USB details\n" +
                 "status.json   the meter's last reading and settings\n" +
                 "settings.json the app's saved settings\n" +
-                "traffic.log   everything sent to and received from the meter (last 5000 entries)\n" +
+                "traffic.log   connection events and commands, then everything sent to and received from the meter (last 20000 lines, about 10 minutes)\n" +
                 "app.log       the app's own messages\n" +
-                "memory-history.csv  the app's memory use, sampled every 5 minutes (kept across restarts)\n" +
+                "memory-history.csv  the app's memory use, sampled every 5 minutes (last two days, kept across restarts)\n" +
                 "startup-error.log   present only if the app window ever failed to open\n");
             Add(zip, "system.txt",
                 $"App version:   {AppVersion}\n" +

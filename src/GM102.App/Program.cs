@@ -17,6 +17,7 @@ internal static class Program
     {
         try
         {
+            StartupLog.Prune();
             Run(args);
             return 0;
         }
@@ -33,6 +34,53 @@ internal static class Program
     // Small enough for the compact strip (forward power and SWR only).
     private const int MinWindowWidth = 240;
     private const int MinWindowHeight = 120;
+
+    private static bool windowIconSet;
+    private static readonly Lock TrayGate = new();
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static WindowsTray? tray;
+    private static Timer? trayTip;
+
+    private static WindowStateDto WindowState()
+    {
+        if (window is not { } w) return new(false, false, false, null);
+        if (!OperatingSystem.IsWindows()) return new(true, true, false, null);
+        IntPtr h = w.WindowHandle;
+        return new(true, WindowsShell.IsVisible(h), tray is { Active: true }, WindowsShell.HasWindowIcon(h) && windowIconSet);
+    }
+
+    /// <summary>Adds or removes the tray icon. Its tooltip follows the reading.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void SetTray(bool on, MeterService meter)
+    {
+        lock (TrayGate)
+        {
+            if (on && tray is null && window is { } w)
+            {
+                tray = new WindowsTray(
+                    show: () => WindowsShell.ShowAndFocus(w.WindowHandle),
+                    exit: () => { try { w.Invoke(w.Close); } catch (Exception) { /* already closing */ } });
+                trayTip = new Timer(_ => tray?.SetTooltip(TrayText(meter.Snapshot)), null, TimeSpan.Zero, TimeSpan.FromSeconds(2));
+            }
+            else if (!on && tray is not null)
+            {
+                trayTip?.Dispose();
+                trayTip = null;
+                // Never leave the window hidden with no icon to bring it back.
+                if (window is { } open) WindowsShell.ShowAndFocus(open.WindowHandle);
+                tray.Dispose();
+                tray = null;
+            }
+        }
+    }
+
+    private static string TrayText(MeterSnapshot s) => s.State switch
+    {
+        ConnectionState.Connected when s.Status is { } st =>
+            $"GM-102  {st.ForwardWatts:0.#} W" + (st.Swr is { } swr ? $"  SWR {swr:0.00}" : ""),
+        ConnectionState.Disconnected => "GM-102 Watt Meter: Not Connected",
+        _ => $"GM-102 Watt Meter: {s.State}",
+    };
 
     private static void Run(string[] args)
     {
@@ -194,10 +242,30 @@ internal static class Program
 
         api.MapGet("/debug/info", () => new AppInfo(Diagnostics.AppVersion,
             System.Runtime.InteropServices.RuntimeInformation.OSDescription, UpdateChecker.PlatformTag,
-            AppPaths.DataFolder, Volatile.Read(ref uiConnections), window is not null));
+            AppPaths.DataFolder, Volatile.Read(ref uiConnections), window is not null,
+            OperatingSystem.IsWindows() && window is not null));
 
         // The page reports its own memory use every few minutes, for the memory history.
         api.MapPost("/debug/ui-stats", (UiStats stats, MemoryMonitor memory) => { memory.ReportUi(stats); return Results.NoContent(); });
+
+        // System tray (Windows): with it on, minimizing hides the window to an icon by the clock.
+        api.MapPost("/window/tray", (TopMostRequest req, MeterService meter) =>
+        {
+            if (OperatingSystem.IsWindows() && window is not null) SetTray(req.On, meter);
+            return Results.Ok(WindowState());
+        });
+        api.MapGet("/window/state", () => WindowState());
+        // The same thing minimizing does when the tray is on, and what clicking the tray icon does.
+        api.MapPost("/window/hide", () =>
+        {
+            if (OperatingSystem.IsWindows() && window is { } w && tray is { Active: true }) WindowsShell.Hide(w.WindowHandle);
+            return Results.Ok(WindowState());
+        });
+        api.MapPost("/window/show", () =>
+        {
+            if (OperatingSystem.IsWindows() && window is { } w) WindowsShell.ShowAndFocus(w.WindowHandle);
+            return Results.Ok(WindowState());
+        });
 
         // Keeps the app window above other windows. No effect when running in a browser.
         api.MapPost("/window/topmost", (TopMostRequest req) =>
@@ -366,10 +434,18 @@ internal static class Program
                     catch (Exception) { /* keep the old size; never get in the way of closing */ }
                     return false; // allow the close
                 });
+                if (OperatingSystem.IsWindows())
+                {
+                    // The toolkit's own icon call leaves the taskbar showing a generic icon, so set it directly.
+                    w.RegisterWindowCreatedHandler((_, _) => { if (OperatingSystem.IsWindows()) windowIconSet = WindowsShell.SetWindowIcon(w.WindowHandle); });
+                    // With "minimize to tray" on, minimizing takes the window off the taskbar.
+                    w.RegisterMinimizedHandler((_, _) => { if (OperatingSystem.IsWindows() && tray is { Active: true }) WindowsShell.Hide(w.WindowHandle); });
+                }
                 w.Load(new Uri(url));
                 window = w;
                 w.WaitForClose();
                 window = null;
+                if (OperatingSystem.IsWindows()) SetTray(false, app.Services.GetRequiredService<MeterService>());
                 app.StopAsync().GetAwaiter().GetResult();
             }
             catch (Exception ex) when (ex is ApplicationException or DllNotFoundException or TypeInitializationException)
@@ -408,7 +484,9 @@ namespace GM102.App
     public sealed record RecordRequest(bool Rx);
     public sealed record RawSendRequest(string? Text, string? Ending);
     public sealed record SavedFile(string Path);
-    public sealed record AppInfo(string Version, string Os, string Platform, string SettingsFolder, int UiConnections, bool HasWindow);
+    public sealed record AppInfo(string Version, string Os, string Platform, string SettingsFolder, int UiConnections, bool HasWindow, bool CanTray);
+    /// <summary>For the tray option and for CI checks. Icon is null where it doesn't apply (not Windows).</summary>
+    public sealed record WindowStateDto(bool HasWindow, bool Visible, bool TrayActive, bool? Icon);
     public sealed record TopMostRequest(bool On);
 
     /// <summary>Files this run saved, so /api/reveal can't be pointed anywhere else.</summary>
@@ -461,6 +539,7 @@ namespace GM102.App
     [JsonSerializable(typeof(SavedFile))]
     [JsonSerializable(typeof(AppInfo))]
     [JsonSerializable(typeof(TopMostRequest))]
+    [JsonSerializable(typeof(WindowStateDto))]
     [JsonSerializable(typeof(UiStats))]
     [JsonSerializable(typeof(UpdateInfo))]
     [JsonSerializable(typeof(ConnectRequest))]

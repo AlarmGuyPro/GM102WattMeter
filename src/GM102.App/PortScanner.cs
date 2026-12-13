@@ -21,7 +21,15 @@ public sealed record PortInfo(
 public static partial class PortScanner
 {
     /// <summary>Espressif's USB vendor id; the GM-102's ESP32-S3 uses its built-in USB Serial/JTAG (PID 1001).</summary>
-    public const string EspressifVid = "303A";
+    /// <summary>
+    /// USB IDs a GM-102 has been seen with. A real meter reports 239A:8113 (seen in a
+    /// user's diagnostics); a bare ESP32-S3 USB Serial/JTAG controller, which the manual
+    /// describes, is 303A:1001.
+    /// </summary>
+    private static readonly (string Vid, string? Pid)[] MeterIds = [("239A", "8113"), ("303A", null)];
+
+    public static bool IsLikelyMeter(string? vid, string? pid) =>
+        vid is not null && MeterIds.Any(id => id.Vid == vid && (id.Pid is null || id.Pid == pid));
 
     private static readonly Lock CacheGate = new();
     private static string cacheKey = "";
@@ -98,7 +106,7 @@ public static partial class PortScanner
     {
         vid = vid?.ToUpperInvariant();
         pid = pid?.ToUpperInvariant();
-        return new PortInfo(name, desc, mfr, vid, pid, serial, vid == EspressifVid);
+        return new PortInfo(name, desc, mfr, vid, pid, serial, IsLikelyMeter(vid, pid));
     }
 
     // Linux: /sys/class/tty/ttyACM0/device -> the USB interface; its parent has idVendor etc.

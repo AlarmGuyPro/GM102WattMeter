@@ -20,6 +20,8 @@ export interface Prefs {
   uiScale: number;
   /** Keep the app window above other windows (standalone app only). */
   alwaysOnTop: boolean;
+  /** Minimizing hides the window to an icon in the system tray (Windows only). */
+  minimizeToTray: boolean;
   alarm: AlarmPrefs;
   /** Speak readings and alarms to screen readers. */
   announce: boolean;
@@ -41,7 +43,7 @@ export const DEFAULT_ALARM: AlarmPrefs = { enabled: true, warnAt: 2.5, badAt: 3.
 
 export const DEFAULT_PREFS: Prefs = {
   display: "meters", theme: "dark", preset: "studio", colors: {},
-  uiScale: 1, alwaysOnTop: false, alarm: DEFAULT_ALARM, announce: true,
+  uiScale: 1, alwaysOnTop: false, minimizeToTray: false, alarm: DEFAULT_ALARM, announce: true,
 };
 
 export const DISPLAY_MODES: { id: DisplayMode; label: string }[] = [
@@ -145,6 +147,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     colors,
     uiScale: typeof p.uiScale === "number" && UI_SCALES.includes(p.uiScale) ? p.uiScale : 1,
     alwaysOnTop: p.alwaysOnTop === true,
+    minimizeToTray: p.minimizeToTray === true,
     alarm: sanitizeAlarm(p.alarm),
     announce: p.announce !== false,
   };

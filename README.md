@@ -21,16 +21,21 @@ and lets you change the meter's own settings (meter face, scales, peak hold, scr
 - **Screen reader support.** Every control is labeled and reachable by keyboard. The reading is
   spoken shortly after you key up, alarms are spoken at once, and **R** reads the current values at
   any time. **M** mutes the alert tone. The system's "reduce motion" setting is respected.
-- **Light, dark or match the system**, four color themes, and your own colors for forward,
+- **Light, dark or follow the desktop theme** (one click on the top bar), four color themes, and your own colors for forward,
   reflected and each SWR zone (Settings › Appearance).
-- **Port picking:** ports are listed with their USB details, and the GM-102 (USB ID 303A:1001) is
+- **Minimize to the system tray** (Windows, Settings › Appearance). With it on, minimizing hides
+  the window and leaves an icon by the clock that shows forward power and SWR when you point at
+  it. Click the icon to bring the window back, or right-click it to exit.
+- **Port picking:** ports are listed with their USB details, and the GM-102 (USB ID 239A:8113, or 303A:1001) is
   marked. A port that is plugged in appears by itself within a few seconds. **Auto-Detect** tries
   each port and picks the one that sends meter data. The app reconnects to the last port on start.
-- **Debug page** (bug icon): live status string, a traffic log of everything sent and received,
-  a box to send raw commands, and the list of serial ports.
+- **Debug page** (bug icon): live status string, a traffic log with one line per status string
+  plus everything sent, a box to send raw commands, and the list of serial ports. Connection
+  events (opened, closed, errors) are kept separately so they are never pushed out by meter data.
 - **Diagnostics zip:** one click saves the traffic log, app log, ports, settings, system details
   and a memory-use history (sampled every 5 minutes, kept across restarts) to your Downloads
-  folder, for sending with a problem report.
+  folder, for sending with a problem report. Logs look after themselves: the memory history and
+  startup log keep at most two days, and the traffic log holds the last 20,000 lines.
 - **Check for Updates** (Settings › About) looks at this repo's releases and downloads the
   installer or zip for your system. Beta builds are offered newer betas; release builds are only
   offered releases.

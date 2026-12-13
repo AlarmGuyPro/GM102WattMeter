@@ -247,8 +247,9 @@ ${e("check")} { display: inline-flex; align-items: center; gap: 6px; color: var(
   ${e("bar-card")} { grid-template-columns: 1fr; gap: 10px; }
 }
 @container (max-width: 1000px) {
-  /* The theme switch is also in Settings; drop it from the header before the header has to wrap. */
-  ${e("theme-btn")} { display: none; }
+  /* Keep everything on one row at the default window size. */
+  ${e("header")} { gap: 6px 8px; }
+  ${e("tab")} { padding: 5px 9px; }
 }
 @container (max-width: 250px) {
   ${e("strip")} { grid-template-columns: 1fr; }

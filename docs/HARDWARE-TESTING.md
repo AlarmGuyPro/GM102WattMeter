@@ -3,7 +3,20 @@
 The app was built from the manual and tested with the simulator. These points aren't covered by the
 manual and need a real meter to confirm.
 
+## Confirmed on a real meter
+
+From a 23 minute run on Windows 11 with firmware as shipped in late 2026 (39,928 status strings, no
+bytes discarded):
+
+- Each status string ends with CR LF.
+- The meter sends about 30 status strings a second.
+- Power values are padded with spaces (`PF   0.0PR   0.1`).
+- The meter shows up as "USB Serial Device" with USB ID 239A:8113.
+- Connecting with DTR on and RTS off does not restart the meter.
+
 ## Open questions
+
+Items 1, 2, 6 and 7 below are answered above and are kept for reference.
 
 1. **What ends each status string.** The parser doesn't depend on it (it finds each field by its tag
    and fixed width), but it's good to know. On the Debug page, tick **Hex** in the traffic log and

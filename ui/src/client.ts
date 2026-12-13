@@ -59,7 +59,7 @@ export interface UpdateInfo {
   error: string | null;
 }
 
-export interface AppInfo { version: string; os: string; platform: string; settingsFolder: string; uiConnections?: number; hasWindow?: boolean }
+export interface AppInfo { version: string; os: string; platform: string; settingsFolder: string; uiConnections?: number; hasWindow?: boolean; canTray?: boolean }
 
 /** Extras the standalone app offers: the Debug page, diagnostics and updates. */
 export interface AppExtras {
@@ -78,6 +78,8 @@ export interface AppExtras {
   downloadUpdate(): Promise<string>;
   /** Keeps the app window above other windows. Does nothing when the app runs in a browser. */
   setAlwaysOnTop(on: boolean): Promise<void>;
+  /** Shows or removes the system tray icon; with it on, minimizing hides the window to the tray (Windows). */
+  setTray(on: boolean): Promise<void>;
   /** The page's own memory use, recorded in the app's memory history. */
   reportUiStats(stats: { jsHeapMb: number | null; domNodes: number; uptimeMinutes: number }): Promise<void>;
 }
@@ -142,6 +144,7 @@ export function createHttpClient(base = "/api"): MeterClient {
       checkUpdate: () => call("GET", "update"),
       downloadUpdate: async () => (await call<{ path: string }>("POST", "update/download")).path,
       setAlwaysOnTop: (on) => call("POST", "window/topmost", { on }),
+      setTray: (on) => call("POST", "window/tray", { on }),
       reportUiStats: (stats) => call("POST", "debug/ui-stats", stats),
     },
   };

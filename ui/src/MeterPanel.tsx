@@ -39,6 +39,10 @@ function useElementSize<T extends HTMLElement>() {
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable);
 
+/** The top-bar theme button steps through these in order. */
+const THEME_CYCLE: Record<Prefs["theme"], Prefs["theme"]> = { light: "dark", dark: "system", system: "light" };
+const THEME_NAMES: Record<Prefs["theme"], string> = { light: "Light", dark: "Dark", system: "Follow Desktop" };
+
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function useSystemDark() {
@@ -77,6 +81,7 @@ export function MeterPanel({ client, hostTheme = false }: { client: MeterClient;
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const prefsLoaded = useRef(false);
   const [canPin, setCanPin] = useState(false);
+  const [canTray, setCanTray] = useState(false);
   const systemDark = useSystemDark();
   const extras = client.extras;
   const [rootRef, rootSize] = useElementSize<HTMLDivElement>();
@@ -96,7 +101,8 @@ export function MeterPanel({ client, hostTheme = false }: { client: MeterClient;
   }, [client]);
 
   // Always-on-top is a property of the app window, so the app applies it.
-  useEffect(() => { extras?.appInfo().then((i) => setCanPin(i.hasWindow === true)).catch(() => {}); }, [extras]);
+  useEffect(() => { extras?.appInfo().then((i) => { setCanPin(i.hasWindow === true); setCanTray(i.canTray === true); }).catch(() => {}); }, [extras]);
+  useEffect(() => { if (canTray) extras?.setTray(prefs.minimizeToTray).catch(() => {}); }, [extras, canTray, prefs.minimizeToTray]);
   useEffect(() => { if (canPin) extras?.setAlwaysOnTop(prefs.alwaysOnTop).catch(() => {}); }, [extras, canPin, prefs.alwaysOnTop]);
 
   // Report the page's memory use every few minutes; it goes into the diagnostics zip's memory history.
@@ -252,11 +258,14 @@ export function MeterPanel({ client, hostTheme = false }: { client: MeterClient;
             </svg>
           </button>
         )}
-        <button className={c("icon-btn", "theme-btn")} onClick={() => updatePrefs({ ...prefs, theme: dark ? "light" : "dark" })}
-                aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} title={dark ? "Light mode" : "Dark mode"}>
-          {dark
+        <button className={c("icon-btn", "theme-btn")} onClick={() => updatePrefs({ ...prefs, theme: THEME_CYCLE[prefs.theme] })}
+                aria-label={`Theme: ${THEME_NAMES[prefs.theme]}. Switch to ${THEME_NAMES[THEME_CYCLE[prefs.theme]]}`}
+                title={`Theme: ${THEME_NAMES[prefs.theme]} (click for ${THEME_NAMES[THEME_CYCLE[prefs.theme]]})`}>
+          {prefs.theme === "light"
             ? <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
-            : <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>}
+            : prefs.theme === "dark"
+              ? <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
+              : <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>}
         </button>
         {extras && (
           <button className={c("icon-btn")} aria-pressed={page === "debug"} aria-label="Debug" title="Debug"
@@ -329,7 +338,7 @@ export function MeterPanel({ client, hostTheme = false }: { client: MeterClient;
             </div>
             <div className={c("drawer-body")} role="tabpanel" aria-label={drawer}>
               {drawer === "meter" && <MeterTab client={client} settings={status?.settings ?? null} enabled={live} />}
-              {drawer === "appearance" && <AppearanceTab prefs={prefs} onChange={updatePrefs} dark={dark} canPin={canPin} />}
+              {drawer === "appearance" && <AppearanceTab prefs={prefs} onChange={updatePrefs} dark={dark} canPin={canPin} canTray={canTray} />}
               {drawer === "alerts" && <AlertsTab prefs={prefs} onChange={updatePrefs} />}
               {drawer === "about" && extras && <AboutTab extras={extras} />}
             </div>

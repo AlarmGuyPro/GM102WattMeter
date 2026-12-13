@@ -83,9 +83,9 @@ export function MeterTab({ client, settings, enabled }: { client: MeterClient; s
   );
 }
 
-export function AppearanceTab({ prefs, onChange, dark, canPin }: { prefs: Prefs; onChange: (p: Prefs) => void; dark: boolean; canPin: boolean }) {
+export function AppearanceTab({ prefs, onChange, dark, canPin, canTray }: { prefs: Prefs; onChange: (p: Prefs) => void; dark: boolean; canPin: boolean; canTray: boolean }) {
   const current = meterColors(prefs, true); // compare against the unadjusted colors
-  const themeOpts: { id: ThemeMode; label: string }[] = [{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }, { id: "system", label: "Match System" }];
+  const themeOpts: { id: ThemeMode; label: string }[] = [{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }, { id: "system", label: "Follow Desktop" }];
   const setColor = (k: ColorKey, hex: string) => onChange({ ...prefs, colors: { ...prefs.colors, [k]: hex.toLowerCase() } });
 
   return (
@@ -116,6 +116,15 @@ export function AppearanceTab({ prefs, onChange, dark, canPin }: { prefs: Prefs;
           <input type="checkbox" checked={prefs.alwaysOnTop} onChange={(e) => onChange({ ...prefs, alwaysOnTop: e.target.checked })} />
           Keep the window on top of other windows
         </label>
+      )}
+      {canTray && (
+        <label className={c("check")}>
+          <input type="checkbox" checked={prefs.minimizeToTray} onChange={(e) => onChange({ ...prefs, minimizeToTray: e.target.checked })} />
+          Minimize to the system tray
+        </label>
+      )}
+      {canTray && prefs.minimizeToTray && (
+        <p className={c("note")}>Minimizing now hides the window to an icon by the clock. Click the icon to bring it back; right-click it for Show and Exit. The SWR alarm keeps working while hidden.</p>
       )}
       <p className={c("note")}>The meters always scale to fit the window. Make the window small and it becomes a compact strip showing forward power and SWR.</p>
 

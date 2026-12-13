@@ -148,7 +148,7 @@ export function DebugPage({ extras, status, ports, onRescan, connected }: {
             </tbody>
           </table>
         </div>
-        <p className={c("note")}>The GM-102's ESP32-S3 shows up with USB ID 303A:1001 (Espressif). The Simulator is built into the app.</p>
+        <p className={c("note")}>The GM-102 shows up as a USB Serial Device with USB ID 239A:8113 (or 303A:1001 on some boards). The simulators are built into the app.</p>
       </section>
 
       <section className={c("card", "wide")}>
@@ -165,7 +165,7 @@ export function DebugPage({ extras, status, ports, onRescan, connected }: {
         <pre className={c("log")} ref={logRef} aria-label="Traffic log" tabIndex={0}>
           {shown.length === 0 ? <span data-kind="Info">Nothing yet. Connect to a port to see traffic.</span> : shown.map((e) => <LogLine key={e.seq} entry={e} hex={showHex} />)}
         </pre>
-        <p className={c("note")}>RX is from the meter, TX is what the app sent. Shows the last 1000 lines; the diagnostics zip has the last 5000.</p>
+        <p className={c("note")}>RX is from the meter, TX is what the app sent. Shows the last 1000 lines; the diagnostics zip has the last 20,000 (about 10 minutes) and keeps connection events and sent commands for longer.</p>
       </section>
     </div>
   );

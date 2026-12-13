@@ -93,6 +93,28 @@ jobs:
             if ($ui -ge 1) { break }
           }
           Start-Sleep -Seconds 3
+          # Taskbar icon and system tray: ask the running app what Windows reports.
+          $shell = @()
+          $h = @{ 'X-GM102' = '1' }
+          $base = 'http://127.0.0.1:5199/api/window'
+          try {
+            $s = Invoke-RestMethod "$base/state" -TimeoutSec 5
+            Write-Host "Window state: $($s | ConvertTo-Json -Compress)"
+            if ($s.icon -ne $true) { $shell += 'The window has no icon set (taskbar would show the generic one).' }
+            Invoke-RestMethod "$base/tray" -Method Post -Headers $h -ContentType 'application/json' -Body '{"on":true}' -TimeoutSec 5 | Out-Null
+            Start-Sleep -Seconds 1
+            $s = Invoke-RestMethod "$base/state" -TimeoutSec 5
+            if ($s.trayActive -ne $true) { $shell += 'The tray icon was not created.' }
+            Invoke-RestMethod "$base/hide" -Method Post -Headers $h -TimeoutSec 5 | Out-Null
+            Start-Sleep -Seconds 1
+            $s = Invoke-RestMethod "$base/state" -TimeoutSec 5
+            if ($s.visible -ne $false) { $shell += 'The window did not hide to the tray.' }
+            Invoke-RestMethod "$base/show" -Method Post -Headers $h -TimeoutSec 5 | Out-Null
+            Start-Sleep -Seconds 1
+            $s = Invoke-RestMethod "$base/state" -TimeoutSec 5
+            if ($s.visible -ne $true) { $shell += 'The window did not come back from the tray.' }
+            Write-Host "Final window state: $($s | ConvertTo-Json -Compress)"
+          } catch { $shell += "Window checks failed: $_" }
           try {
             Add-Type -AssemblyName System.Windows.Forms, System.Drawing
             $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -105,6 +127,8 @@ jobs:
           if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
           if ($ui -lt 1) { throw 'The app window never loaded the UI (no connection from the page).' }
           Write-Host "Window loaded the UI ($ui connection)."
+          if ($shell.Count -gt 0) { throw ($shell -join ' ') }
+          Write-Host 'Taskbar icon set; tray hide and show work.'
       - uses: actions/upload-artifact@v7
         if: always() && runner.os == 'Windows'
         with:

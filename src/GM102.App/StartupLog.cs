@@ -8,6 +8,17 @@ public static class StartupLog
 {
     public static string FilePath => Path.Combine(AppPaths.DataFolder, "startup-error.log");
 
+    /// <summary>Old errors aren't kept: the file is removed once nothing has been added for two days.</summary>
+    public static void Prune()
+    {
+        try
+        {
+            if (File.Exists(FilePath) && DateTime.UtcNow - File.GetLastWriteTimeUtc(FilePath) > TimeSpan.FromDays(2))
+                File.Delete(FilePath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* try again next start */ }
+    }
+
     public static void Write(Exception ex) => Write(ex.ToString());
 
     public static void Write(string message)
@@ -15,6 +26,8 @@ public static class StartupLog
         try
         {
             Directory.CreateDirectory(AppPaths.DataFolder);
+            // Never let repeated failures pile up.
+            if (File.Exists(FilePath) && new FileInfo(FilePath).Length > 64 * 1024) File.Delete(FilePath);
             File.AppendAllText(FilePath, $"{DateTimeOffset.Now:O} {Diagnostics.AppVersion}\n{message}\n\n");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* nowhere to write */ }
