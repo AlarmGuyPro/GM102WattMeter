@@ -24,6 +24,8 @@ public sealed class MemoryMonitor : IDisposable
     private readonly Func<(int TrafficEntries, long Frames)> _counters;
     private readonly ILogger _log;
     private readonly Timer _timer;
+    private readonly Timer _tidy;
+    private int _tidyRuns;
     private readonly DateTimeOffset _started = DateTimeOffset.UtcNow;
     private UiStats? _ui;
 
@@ -33,6 +35,23 @@ public sealed class MemoryMonitor : IDisposable
         _log = log;
         // First sample after a minute (startup has settled), then every Interval.
         _timer = new Timer(_ => Sample(), null, TimeSpan.FromMinutes(1), Interval);
+        _tidy = new Timer(_ => Tidy(), null, TidyInterval, TidyInterval);
+    }
+
+    public static readonly TimeSpan TidyInterval = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// Runs a small garbage collection every minute, and a full one every hour.
+    /// The app allocates only a few megabytes a minute, so left to itself the
+    /// runtime goes an hour or more between collections and the process's
+    /// memory climbs by hundreds of megabytes in the meantime (measured in soak
+    /// tests). Collecting this little this often takes a few milliseconds and
+    /// keeps memory flat over days.
+    /// </summary>
+    private void Tidy()
+    {
+        bool full = Interlocked.Increment(ref _tidyRuns) % 60 == 0;
+        GC.Collect(full ? GC.MaxGeneration : 1, GCCollectionMode.Forced, blocking: false, compacting: false);
     }
 
     public string FilePath => _path;
@@ -103,5 +122,5 @@ public sealed class MemoryMonitor : IDisposable
         File.WriteAllText(_path, sb.ToString());
     }
 
-    public void Dispose() => _timer.Dispose();
+    public void Dispose() { _timer.Dispose(); _tidy.Dispose(); }
 }

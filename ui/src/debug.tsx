@@ -1,10 +1,22 @@
 // The Debug page: connection details, ports, the raw traffic log, manual sends and diagnostics.
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useRef, useState } from "react";
 import type { AppExtras, MeterStatus, PortInfo, TrafficEntry } from "./client";
 import { c } from "./styles";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const MAX_LINES = 3000;
+/** Lines kept on screen. The app keeps 5000 and the diagnostics zip has them all. */
+const MAX_LINES = 1000;
+
+const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour12: false }) + "." + iso.slice(20, 23);
+
+/** One log line. Memoized: a line never changes, so only new lines are rendered on each poll. */
+const LogLine = memo(function LogLine({ entry, hex }: { entry: TrafficEntry; hex: boolean }) {
+  return (
+    <div data-kind={entry.kind}>
+      <time>{fmtTime(entry.at)}</time>{entry.kind.toUpperCase().padEnd(5, " ")} {hex && entry.hex ? entry.hex.replace(/(..)/g, "$1 ").trim() : entry.text}
+    </div>
+  );
+});
 
 export function DebugPage({ extras, status, ports, onRescan, connected }: {
   extras: AppExtras; status: MeterStatus | null; ports: PortInfo[]; onRescan: () => void; connected: boolean;
@@ -23,19 +35,30 @@ export function DebugPage({ extras, status, ports, onRescan, connected }: {
   const logRef = useRef<HTMLPreElement>(null);
 
   // Poll the traffic log twice a second while the page is open and not paused.
+  // Only one request runs at a time, and a line is only ever added once: if two
+  // polls overlapped they would both fetch the same lines, and the list (and
+  // the page's memory) would then grow without limit.
   useEffect(() => {
     if (paused) return;
     let alive = true;
+    let inFlight = false;
     const tick = async () => {
+      if (inFlight) return;
+      inFlight = true;
       try {
         const page = await extras.trafficSince(lastSeq.current);
         if (!alive) return;
         setRecordRx(page.recordingRx);
-        if (page.entries.length) {
-          lastSeq.current = page.entries[page.entries.length - 1].seq;
-          setEntries((old) => [...old, ...page.entries].slice(-MAX_LINES));
+        const fresh = page.entries.filter((e) => e.seq > lastSeq.current);
+        if (fresh.length) {
+          lastSeq.current = fresh[fresh.length - 1].seq;
+          setEntries((old) => {
+            const newest = old.length ? old[old.length - 1].seq : 0;
+            return [...old, ...fresh.filter((e) => e.seq > newest)].slice(-MAX_LINES);
+          });
         }
       } catch { /* backend busy; try again next tick */ }
+      finally { inFlight = false; }
     };
     void tick();
     const id = setInterval(tick, 500);
@@ -52,7 +75,6 @@ export function DebugPage({ extras, status, ports, onRescan, connected }: {
   }
 
   const shown = hideRx ? entries.filter((e) => e.kind !== "Rx") : entries;
-  const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour12: false }) + "." + iso.slice(20, 23);
 
   return (
     <div className={c("debug")}>
@@ -141,13 +163,9 @@ export function DebugPage({ extras, status, ports, onRescan, connected }: {
           <button className={c("btn")} data-small onClick={() => void run(async () => { await extras.clearTraffic(); setEntries([]); })}>Clear</button>
         </div>
         <pre className={c("log")} ref={logRef} aria-label="Traffic log" tabIndex={0}>
-          {shown.length === 0 ? <span data-kind="Info">Nothing yet. Connect to a port to see traffic.</span> : shown.map((e) => (
-            <div key={e.seq} data-kind={e.kind}>
-              <time>{fmtTime(e.at)}</time>{e.kind.toUpperCase().padEnd(5, " ")} {showHex && e.hex ? e.hex.replace(/(..)/g, "$1 ").trim() : e.text}
-            </div>
-          ))}
+          {shown.length === 0 ? <span data-kind="Info">Nothing yet. Connect to a port to see traffic.</span> : shown.map((e) => <LogLine key={e.seq} entry={e} hex={showHex} />)}
         </pre>
-        <p className={c("note")}>RX is from the meter, TX is what the app sent. Keeps the last 5000 entries; the diagnostics zip includes all of them.</p>
+        <p className={c("note")}>RX is from the meter, TX is what the app sent. Shows the last 1000 lines; the diagnostics zip has the last 5000.</p>
       </section>
     </div>
   );
