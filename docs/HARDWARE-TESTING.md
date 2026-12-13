@@ -30,8 +30,8 @@ Items 1, 2 and 6 below are answered above and are kept for reference.
 7. **DTR/RTS.** The app opens the port with DTR and RTS both on. Up to 0.9.0-beta.2 it used DTR on
    and RTS off, and on Windows closing the app then made the meter drop off USB until it was power
    cycled: that open and close sequence is the one the board's Arduino USB code treats as "restart
-   into the firmware loader". Beta 3 keeps RTS on so the sequence can't complete. To check: connect,
-   close the app, start it again, and the port should still be listed.
+   into the firmware loader". Beta 3 keeps RTS on so the sequence can't complete. Confirmed fixed on a real
+   meter with beta 3: after closing and reopening the app, the port was still there.
 
 ## Test steps
 
