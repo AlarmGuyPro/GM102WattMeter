@@ -1,7 +1,7 @@
-// All panel CSS, scoped under one root class. Base colours come from the Zeus
+// All panel CSS, scoped under one root class. Base colors come from the Zeus
 // design tokens (--bg-*, --fg-*, --line ...), so inside Zeus the panel follows
 // the host theme; the standalone app sets the same tokens itself (theme.ts).
-// Meter colours are --gm-* variables set from the user's preferences.
+// Meter colors are --gm-* variables set from the user's preferences.
 
 export const ROOT = "gm102-meter";
 
@@ -25,11 +25,60 @@ ${e("mono")} { font-family: "JetBrains Mono", var(--font-mono, ui-monospace), mo
 ${e("serif")} { font-family: "Old Standard TT", Georgia, serif; }
 ${e("scroll")} { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 14px; }
 
+/* Screen-reader-only text; a focused control inside becomes visible so keyboard users can see it. */
+${e("sr-only")} { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+${e("read-btn")}:focus-visible { position: static; width: auto; height: auto; margin: 0; padding: 6px 12px; clip-path: none; align-self: flex-start;
+  border-radius: 8px; border: 1px solid var(--line-strong); background: var(--bg-2); color: var(--fg-0); }
+${r} kbd { font-family: "JetBrains Mono", monospace; font-size: 11px; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--bg-inset); color: var(--fg-0); }
+${r} input[type="range"] { accent-color: var(--gm-fwd); flex: 0 1 180px; min-width: 100px; }
+${r} input[type="checkbox"] { accent-color: var(--gm-fwd); width: 16px; height: 16px; }
+
+/* Text size: the header, connect bar, banners, debug page and settings follow the user's scale. The meters fit the window instead. */
+${e("header")}, ${e("zoomed")}, ${e("debug")}, ${e("drawer")} { zoom: var(--gm-zoom, 1); }
+
+/* Fit: a view laid out at a design width, scaled to the space available */
+${e("fit")} { flex: 1 1 0; min-height: 0; min-width: 0; display: grid; place-items: center; overflow: hidden; }
+${e("stage")} { transform-origin: 0 0; container-type: inline-size; }
+
+/* Compact window: less chrome */
+${r}[data-layout="compact"] ${e("title")}, ${r}[data-layout="compact"] ${e("tabs")}:not([role="tablist"]), ${r}[data-layout="compact"] ${e("theme-btn")} { display: none; }
+${r}[data-layout="compact"] ${e("header")} { padding: 6px 10px 0; gap: 6px; }
+${r}[data-layout="compact"] ${e("scroll")} { padding: 8px 10px 10px; gap: 8px; }
+${r}[data-layout="compact"] ${e("icon-btn")} { width: 28px; height: 28px; border-radius: 7px; }
+/* Strip: the reading only. The buttons appear when the pointer or keyboard focus is in the window. */
+${r}[data-layout="strip"] ${e("header")} { position: absolute; top: 4px; right: 4px; z-index: 3; padding: 3px; gap: 4px; border-radius: 9px;
+  background: var(--bg-2); border: 1px solid var(--line); opacity: 0; transition: opacity 120ms; zoom: 1; }
+${r}[data-layout="strip"]:hover ${e("header")}, ${r}[data-layout="strip"] ${e("header")}:focus-within { opacity: 1; }
+${r}[data-layout="strip"] ${e("title")}, ${r}[data-layout="strip"] ${e("pill")}, ${r}[data-layout="strip"] ${e("tabs")}, ${r}[data-layout="strip"] ${e("spacer")},
+${r}[data-layout="strip"] ${e("theme-btn")}, ${r}[data-layout="strip"] ${e("disconnect")} { display: none; }
+${r}[data-layout="strip"] ${e("icon-btn")} { width: 24px; height: 24px; border-radius: 6px; }
+${r}[data-layout="strip"] ${e("scroll")} { padding: 4px; gap: 4px; }
+${e("strip")} { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+${e("strip-cell")} { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 10px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line); min-width: 0; }
+${e("strip-value")} { font-size: 40px; font-weight: 500; line-height: 1.05; color: var(--fg-0); white-space: nowrap; }
+${e("strip-value")} ${e("unit")} { font-size: 15px; }
+${e("strip-bar")} { display: block; height: 6px; border-radius: 3px; background: var(--gm-track); overflow: hidden; margin-top: 4px; }
+${e("strip-bar")} span { display: block; height: 100%; border-radius: 3px; transition: width 80ms linear; }
+${r}[data-live="false"] ${e("strip-value")} { opacity: .45; }
+
+/* SWR alarm */
+${e("alarm-frame")} { position: absolute; inset: 0; z-index: 4; pointer-events: none; border-radius: inherit;
+  --gm-alarm: var(--gm-alarm-warn, var(--gm-warn)); box-shadow: inset 0 0 0 5px var(--gm-alarm), inset 0 0 46px 6px var(--gm-alarm);
+  animation: gm102-pulse 1.3s ease-in-out infinite; }
+${e("alarm-frame")}[data-level="bad"] { --gm-alarm: var(--gm-alarm-bad, var(--gm-bad)); animation-duration: .65s; }
+@keyframes gm102-pulse { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+${e("alarm-chip")} { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 4; pointer-events: none;
+  padding: 4px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; letter-spacing: .03em; white-space: nowrap;
+  background: var(--gm-alarm-warn, var(--gm-warn)); color: #1a1200; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+${r}[data-layout="strip"] ${e("alarm-chip")} { display: none; }
+${e("alarm-chip")}[data-level="bad"] { background: var(--gm-alarm-bad, var(--gm-bad)); color: #1a0505; }
+
 /* Header */
 ${e("header")} { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 18px 0; }
 ${e("title")} { margin: 0; font-size: 15px; font-weight: 700; color: var(--fg-0); }
 ${e("pill")} { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
-  background: var(--bg-inset); border: 1px solid var(--line); color: var(--fg-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  background: var(--bg-inset); border: 1px solid var(--line); color: var(--fg-2); font-size: 12px; font-weight: 600; white-space: nowrap;
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 ${e("dot")} { width: 7px; height: 7px; border-radius: 50%; background: var(--fg-3); }
 ${e("pill")}[data-state="Connected"] { background: var(--gm-ok-bg, var(--bg-inset)); color: var(--gm-ok-fg, var(--fg-1)); border-color: transparent; }
 ${e("pill")}[data-state="Connected"] ${e("dot")} { background: var(--gm-good); }
@@ -44,6 +93,8 @@ ${e("icon-btn")} { width: 34px; height: 34px; display: inline-grid; place-items:
   border: 1px solid var(--line); background: var(--bg-2); color: var(--fg-1); cursor: pointer; }
 ${e("icon-btn")}:hover { border-color: var(--line-strong); color: var(--fg-0); }
 ${e("icon-btn")}[aria-pressed="true"] { border-color: var(--gm-fwd); color: var(--gm-fwd); }
+
+${e("back-btn")} { display: inline-flex; align-items: center; gap: 6px; }
 
 /* Controls */
 ${e("btn")} { min-height: 32px; padding: 4px 14px; border-radius: 8px; border: 1px solid var(--line-strong);
@@ -195,6 +246,13 @@ ${e("check")} { display: inline-flex; align-items: center; gap: 6px; color: var(
   ${e("debug")} { grid-template-columns: 1fr; }
   ${e("bar-card")} { grid-template-columns: 1fr; gap: 10px; }
 }
+@container (max-width: 1000px) {
+  /* The theme switch is also in Settings; drop it from the header before the header has to wrap. */
+  ${e("theme-btn")} { display: none; }
+}
+@container (max-width: 250px) {
+  ${e("strip")} { grid-template-columns: 1fr; }
+}
 @container (max-width: 480px) {
   ${e("meters-pair")} { grid-template-columns: 1fr; }
   ${e("stats")} { grid-template-columns: 1fr 1fr; }
@@ -204,6 +262,8 @@ ${e("check")} { display: inline-flex; align-items: center; gap: 6px; color: var(
   ${e("tube-dot")} { height: 78px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  ${e("needle")}, ${e("segs")} span, ${e("neon-track")} span { transition: none; }
+  ${e("needle")}, ${e("segs")} span, ${e("neon-track")} span, ${e("strip-bar")} span { transition: none; }
+  /* No pulsing: the alarm frame stays solid. */
+  ${e("alarm-frame")} { animation: none; opacity: 1; }
 }
 `;

@@ -11,8 +11,15 @@ namespace GM102.Core;
 public sealed class SimulatedTransport : IMeterTransport
 {
     public const string PortName = "Simulator";
+    /// <summary>A second simulator whose transmissions step through good, caution and high SWR, for trying the alarm.</summary>
+    public const string HighSwrPortName = "Simulator (high SWR)";
 
-    private readonly Channel<byte[]> _out = Channel.CreateUnbounded<byte[]>();
+    public static bool IsSimulator(string port) => port is PortName or HighSwrPortName;
+
+    private readonly bool _highSwr;
+    // Bounded: if nothing reads, old frames are dropped instead of piling up.
+    private readonly Channel<byte[]> _out = Channel.CreateBounded<byte[]>(
+        new BoundedChannelOptions(64) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true, SingleWriter = true });
     private readonly CancellationTokenSource _cts = new();
     private readonly object _gate = new();
     private readonly List<byte> _cmd = [];
@@ -22,7 +29,13 @@ public sealed class SimulatedTransport : IMeterTransport
     private byte[] _pending = [];
     private int _pendingPos;
 
-    public string Name => PortName;
+    public SimulatedTransport(bool highSwr = false)
+    {
+        _highSwr = highSwr;
+        if (highSwr) _state = _state with { ReflectedScale = MeterScale.Mid };
+    }
+
+    public string Name => _highSwr ? HighSwrPortName : PortName;
 
     public Task OpenAsync(CancellationToken ct)
     {
@@ -94,7 +107,10 @@ public sealed class SimulatedTransport : IMeterTransport
                 // 6 s cycle: 4 s keyed with SSB-like fluctuation, 2 s unkeyed.
                 bool keyed = t % 6 < 4;
                 double fwd = keyed ? Math.Max(0, 80 + 60 * Math.Sin(t * 7) * rng.NextDouble()) : 0;
-                double refl = fwd * 0.035; // about 1.45:1
+                // Reflected fraction 0.035 is about 1.45:1. The high-SWR simulator steps each
+                // transmission through 1.45, 2.7 and 3.4 to exercise the caution and high alarms.
+                double fraction = _highSwr ? ((int)(t / 6) % 3) switch { 1 => 0.21, 2 => 0.30, _ => 0.035 } : 0.035;
+                double refl = fwd * fraction;
                 string frame;
                 lock (_gate)
                 {

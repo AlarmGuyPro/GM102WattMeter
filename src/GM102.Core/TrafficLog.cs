@@ -21,6 +21,9 @@ public sealed class TrafficLog(int capacity = 5000)
     /// <summary>Off pauses recording of received data (events and sends are always kept).</summary>
     public bool RecordRx { get; set; } = true;
 
+    /// <summary>Entries held now (never more than the capacity).</summary>
+    public int Count { get { lock (_gate) return _entries.Count; } }
+
     public void Rx(ReadOnlySpan<byte> data)
     {
         if (RecordRx) Add(TrafficKind.Rx, data);

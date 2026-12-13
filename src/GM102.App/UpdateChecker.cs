@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using GM102.Core;
 
 namespace GM102.App;
 
@@ -17,7 +18,7 @@ public sealed record UpdateInfo(
 
 /// <summary>
 /// Looks for a newer release in the app's GitHub repository. Releases are made
-/// by CI when a version tag (v0.2.0 etc.) is pushed.
+/// by CI when a version tag (v1.0.0, v0.9.0-beta.1 etc.) is pushed.
 /// </summary>
 public static class UpdateChecker
 {
@@ -43,15 +44,26 @@ public static class UpdateChecker
         string current = Diagnostics.AppVersion;
         try
         {
-            using var res = await Http.GetAsync($"https://api.github.com/repos/{Repo}/releases/latest", ct);
+            // The list (newest first) includes pre-releases, which "releases/latest" leaves out.
+            // A beta build is offered newer betas; a release build is only offered releases.
+            using var res = await Http.GetAsync($"https://api.github.com/repos/{Repo}/releases?per_page=20", ct);
             if (res.StatusCode == System.Net.HttpStatusCode.NotFound)
-                return new(current, null, false, null, null, null,
-                    "No releases found. (If the repository is private, the app can't see its releases; make it public or download builds from GitHub directly.)");
+                return new(current, null, false, null, null, null, NoReleases);
             res.EnsureSuccessStatusCode();
             using var doc = await JsonDocument.ParseAsync(await res.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
-            var root = doc.RootElement;
-            string tag = root.GetProperty("tag_name").GetString() ?? "";
-            string latest = tag.TrimStart('v', 'V');
+            bool betas = SemVer.IsPrerelease(current);
+            JsonElement? best = null;
+            string latest = "";
+            foreach (var rel in doc.RootElement.EnumerateArray())
+            {
+                if (rel.TryGetProperty("draft", out var d) && d.GetBoolean()) continue;
+                string v = (rel.GetProperty("tag_name").GetString() ?? "").TrimStart('v', 'V');
+                if (!betas && (SemVer.IsPrerelease(v) || (rel.TryGetProperty("prerelease", out var pre) && pre.GetBoolean()))) continue;
+                if (!SemVer.TryCompare(v, v, out _)) continue; // not a version tag
+                if (best is null || SemVer.IsNewer(v, latest)) { best = rel; latest = v; }
+            }
+            if (best is not { } root)
+                return new(current, null, false, null, null, null, NoReleases);
             string? url = root.TryGetProperty("html_url", out var u) ? u.GetString() : null;
             string? notes = root.TryGetProperty("body", out var b) ? b.GetString() : null;
             UpdateAsset? asset = null;
@@ -73,14 +85,10 @@ public static class UpdateChecker
         }
     }
 
-    public static bool IsNewer(string latest, string current) =>
-        Version.TryParse(Normalize(latest), out var l) && Version.TryParse(Normalize(current), out var c) && l > c;
+    private const string NoReleases =
+        "No releases found. (If the repository is private, the app can't see its releases; make it public or download builds from GitHub directly.)";
 
-    private static string Normalize(string v)
-    {
-        v = v.Split('-', '+')[0];
-        return v.Count(ch => ch == '.') == 0 ? v + ".0" : v;
-    }
+    public static bool IsNewer(string latest, string current) => SemVer.IsNewer(latest, current);
 
     /// <summary>Downloads the release zip to the user's Downloads folder and returns its path.</summary>
     public static async Task<string> DownloadAsync(UpdateAsset asset, CancellationToken ct)

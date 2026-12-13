@@ -28,6 +28,11 @@ internal static class Program
     }
 
     private static int uiConnections;
+    /// <summary>The app window, once it exists; null in browser and headless modes.</summary>
+    private static volatile PhotinoWindow? window;
+    // Small enough for the compact strip (forward power and SWR only).
+    private const int MinWindowWidth = 240;
+    private const int MinWindowHeight = 120;
 
     private static void Run(string[] args)
     {
@@ -61,6 +66,12 @@ internal static class Program
         builder.Services.AddSingleton(new TrafficLog());
         builder.Services.AddSingleton(AppSettings.Load());
         builder.Services.AddSingleton<MeterService>();
+        builder.Services.AddSingleton(sp =>
+        {
+            var meter = sp.GetRequiredService<MeterService>();
+            var traffic = sp.GetRequiredService<TrafficLog>();
+            return new MemoryMonitor(() => (traffic.Count, meter.Snapshot.FrameCount), sp.GetRequiredService<ILogger<MemoryMonitor>>());
+        });
 
         var app = builder.Build();
 
@@ -83,13 +94,37 @@ internal static class Program
             await next();
         });
 
-        app.UseDefaultFiles();
-        app.UseStaticFiles();
+        // The page itself is never cached, and it asks for its script and styles under a
+        // name that changes with every build, so an update can't be hidden by an old cache.
+        app.MapGet("/", (IWebHostEnvironment env, HttpContext ctx) =>
+        {
+            string root = env.WebRootPath;
+            string stamp = File.GetLastWriteTimeUtc(Path.Combine(root, "app.js")).Ticks.ToString("x");
+            string html = File.ReadAllText(Path.Combine(root, "index.html"))
+                .Replace("./app.js", $"./app.js?v={stamp}")
+                .Replace("./app.css", $"./app.css?v={stamp}");
+            ctx.Response.Headers.CacheControl = "no-store";
+            return Results.Content(html, "text/html; charset=utf-8");
+        });
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            // The web view keeps a cache between runs. Without this it would go on showing
+            // the previous version's UI after an update. "no-cache" means "check with the
+            // server first"; unchanged files still come from the cache (ETag). Font file
+            // names carry a content hash, so those can be cached for good.
+            OnPrepareResponse = ctx =>
+            {
+                bool hashed = ctx.Context.Request.Path.StartsWithSegments("/fonts");
+                ctx.Context.Response.Headers.CacheControl = hashed ? "public, max-age=31536000, immutable" : "no-cache";
+            },
+        });
 
         var api = app.MapGroup("/api");
 
-        api.MapGet("/ports", () => new PortList(
-            [.. PortScanner.List(), new PortInfo(SimulatedTransport.PortName, "Simulated meter (no hardware)", null, null, null, null, false)]));
+        // The UI polls this while disconnected; USB details are only looked up again when the set of ports changes.
+        api.MapGet("/ports", (bool? fresh) => new PortList(
+            [.. PortScanner.List(fresh == true), new PortInfo(SimulatedTransport.PortName, "Simulated meter (no hardware)", null, null, null, null, false),
+                new PortInfo(SimulatedTransport.HighSwrPortName, "Simulated meter that steps through high SWR, to try the alarm", null, null, null, null, false)]));
 
         // Tries each real port for a GM-102 status string. Only while disconnected, so it never steals the meter's port.
         api.MapPost("/ports/probe", async (MeterService meter, CancellationToken ct) =>
@@ -159,17 +194,29 @@ internal static class Program
 
         api.MapGet("/debug/info", () => new AppInfo(Diagnostics.AppVersion,
             System.Runtime.InteropServices.RuntimeInformation.OSDescription, UpdateChecker.PlatformTag,
-            AppPaths.DataFolder, Volatile.Read(ref uiConnections)));
+            AppPaths.DataFolder, Volatile.Read(ref uiConnections), window is not null));
+
+        // The page reports its own memory use every few minutes, for the memory history.
+        api.MapPost("/debug/ui-stats", (UiStats stats, MemoryMonitor memory) => { memory.ReportUi(stats); return Results.NoContent(); });
+
+        // Keeps the app window above other windows. No effect when running in a browser.
+        api.MapPost("/window/topmost", (TopMostRequest req) =>
+        {
+            if (window is not { } w) return Results.NoContent();
+            try { w.Invoke(() => w.SetTopMost(req.On)); }
+            catch (Exception ex) when (ex is ApplicationException or InvalidOperationException) { return Results.Problem(ex.Message); }
+            return Results.NoContent();
+        });
 
         // Diagnostics zip: GET downloads it (browser mode); POST saves it to Downloads (app window).
-        api.MapGet("/diagnostics", (MeterService meter, AppSettings settings, TrafficLog traffic, AppLog log) =>
-            Results.File(Diagnostics.Build(ToDto(meter.Snapshot), settings, traffic, log), "application/zip", Diagnostics.FileName()));
+        api.MapGet("/diagnostics", (MeterService meter, AppSettings settings, TrafficLog traffic, AppLog log, MemoryMonitor memory) =>
+            Results.File(Diagnostics.Build(ToDto(meter.Snapshot), settings, traffic, log, memory), "application/zip", Diagnostics.FileName()));
 
-        api.MapPost("/diagnostics", (MeterService meter, AppSettings settings, TrafficLog traffic, AppLog log) =>
+        api.MapPost("/diagnostics", (MeterService meter, AppSettings settings, TrafficLog traffic, AppLog log, MemoryMonitor memory) =>
         {
             try
             {
-                string path = Diagnostics.Save(Diagnostics.Build(ToDto(meter.Snapshot), settings, traffic, log));
+                string path = Diagnostics.Save(Diagnostics.Build(ToDto(meter.Snapshot), settings, traffic, log, memory));
                 SavedFiles.Add(path);
                 return Results.Ok(new SavedFile(path));
             }
@@ -259,12 +306,13 @@ internal static class Program
         });
 
         app.StartAsync().GetAwaiter().GetResult();
+        app.Services.GetRequiredService<MemoryMonitor>(); // starts sampling
         string url = app.Urls.First();
 
         // Reconnect to the port used last time, if it's still there.
         var settings = app.Services.GetRequiredService<AppSettings>();
         if (settings.LastPort is { } last &&
-            (last == SimulatedTransport.PortName || SerialTransport.ListPorts().Contains(last)))
+            (SimulatedTransport.IsSimulator(last) || SerialTransport.ListPorts().Contains(last)))
             app.Services.GetRequiredService<MeterService>().ConnectAsync(last).GetAwaiter().GetResult();
 
         if (headless)
@@ -282,22 +330,46 @@ internal static class Program
         {
             try
             {
-                var window = new PhotinoWindow()
+                var settingsForWindow = app.Services.GetRequiredService<AppSettings>();
+                // Reopen at the size it was closed at (it may have been shrunk to a strip).
+                int width = Math.Clamp(settingsForWindow.WindowWidth ?? 920, MinWindowWidth, 8000);
+                int height = Math.Clamp(settingsForWindow.WindowHeight ?? 640, MinWindowHeight, 8000);
+                var w = new PhotinoWindow()
                     .SetLogVerbosity(0)
                     .SetTitle("GM-102 SWR & Wattmeter")
                     .SetUseOsDefaultSize(false)
-                    .SetSize(920, 640)
-                    .SetMinSize(420, 480)
+                    .SetSize(width, height)
+                    .SetMinSize(MinWindowWidth, MinWindowHeight)
                     .Center();
                 // WebView2 (Windows) keeps its data here. The default is beside the
                 // executable, which isn't writable when installed under Program Files.
                 Directory.CreateDirectory(AppPaths.WebViewFolder);
-                window.SetTemporaryFilesPath(AppPaths.WebViewFolder);
+                w.SetTemporaryFilesPath(AppPaths.WebViewFolder);
+                // Let the SWR alert tone play when the app starts already connected,
+                // before the user has clicked anything (WebView2 blocks audio until then).
+                if (OperatingSystem.IsWindows()) w.SetBrowserControlInitParameters("--autoplay-policy=no-user-gesture-required");
                 string icon = Path.Combine(AppContext.BaseDirectory, "wwwroot",
                     OperatingSystem.IsWindows() ? "favicon.ico" : "icon.png");
-                if (File.Exists(icon)) window.SetIconFile(icon);
-                window.Load(new Uri(url));
-                window.WaitForClose();
+                if (File.Exists(icon)) w.SetIconFile(icon);
+                w.RegisterWindowClosingHandler((sender, _) =>
+                {
+                    try
+                    {
+                        var size = ((PhotinoWindow)sender!).Size;
+                        if (size.Width >= MinWindowWidth && size.Height >= MinWindowHeight)
+                        {
+                            settingsForWindow.WindowWidth = size.Width;
+                            settingsForWindow.WindowHeight = size.Height;
+                            settingsForWindow.Save();
+                        }
+                    }
+                    catch (Exception) { /* keep the old size; never get in the way of closing */ }
+                    return false; // allow the close
+                });
+                w.Load(new Uri(url));
+                window = w;
+                w.WaitForClose();
+                window = null;
                 app.StopAsync().GetAwaiter().GetResult();
             }
             catch (Exception ex) when (ex is ApplicationException or DllNotFoundException or TypeInitializationException)
@@ -336,7 +408,8 @@ namespace GM102.App
     public sealed record RecordRequest(bool Rx);
     public sealed record RawSendRequest(string? Text, string? Ending);
     public sealed record SavedFile(string Path);
-    public sealed record AppInfo(string Version, string Os, string Platform, string SettingsFolder, int UiConnections);
+    public sealed record AppInfo(string Version, string Os, string Platform, string SettingsFolder, int UiConnections, bool HasWindow);
+    public sealed record TopMostRequest(bool On);
 
     /// <summary>Files this run saved, so /api/reveal can't be pointed anywhere else.</summary>
     public static class SavedFiles
@@ -387,6 +460,8 @@ namespace GM102.App
     [JsonSerializable(typeof(RawSendRequest))]
     [JsonSerializable(typeof(SavedFile))]
     [JsonSerializable(typeof(AppInfo))]
+    [JsonSerializable(typeof(TopMostRequest))]
+    [JsonSerializable(typeof(UiStats))]
     [JsonSerializable(typeof(UpdateInfo))]
     [JsonSerializable(typeof(ConnectRequest))]
     [JsonSerializable(typeof(SettingRequest))]

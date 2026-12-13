@@ -1,8 +1,8 @@
-// Display modes, light/dark themes and the user's colour choices.
+// Display modes, light/dark themes and the user's color choices.
 //
 // The panel styles itself only with CSS variables. Inside Zeus the host
 // supplies the base tokens (--bg-*, --fg-*, --line ...); the standalone app
-// supplies them from THEMES below. The meter colours (--gm-*) always come
+// supplies them from THEMES below. The meter colors (--gm-*) always come
 // from the user's preferences.
 
 export type DisplayMode = "meters" | "bars" | "antique" | "nixie";
@@ -14,28 +14,52 @@ export interface Prefs {
   display: DisplayMode;
   theme: ThemeMode;
   preset: PresetId;
-  /** Colours the user picked over the preset's. */
+  /** Colors the user picked over the preset's. */
   colors: Partial<Record<ColorKey, string>>;
+  /** Size of text and controls (header, settings, debug). The meters always fit the window. */
+  uiScale: number;
+  /** Keep the app window above other windows (standalone app only). */
+  alwaysOnTop: boolean;
+  alarm: AlarmPrefs;
+  /** Speak readings and alarms to screen readers. */
+  announce: boolean;
 }
 
-export const DEFAULT_PREFS: Prefs = { display: "meters", theme: "dark", preset: "studio", colors: {} };
+export interface AlarmPrefs {
+  enabled: boolean;
+  /** SWR above this pulses the caution color. */
+  warnAt: number;
+  /** SWR above this pulses the high color and repeats the tone. */
+  badAt: number;
+  sound: boolean;
+  /** 0 to 1. */
+  volume: number;
+}
+
+export const UI_SCALES = [0.9, 1, 1.25, 1.5, 1.75, 2];
+export const DEFAULT_ALARM: AlarmPrefs = { enabled: true, warnAt: 2.5, badAt: 3.0, sound: true, volume: 0.5 };
+
+export const DEFAULT_PREFS: Prefs = {
+  display: "meters", theme: "dark", preset: "studio", colors: {},
+  uiScale: 1, alwaysOnTop: false, alarm: DEFAULT_ALARM, announce: true,
+};
 
 export const DISPLAY_MODES: { id: DisplayMode; label: string }[] = [
   { id: "meters", label: "Meters" },
-  { id: "bars", label: "Bar graphs" },
+  { id: "bars", label: "Bar Graphs" },
   { id: "antique", label: "Antique" },
   { id: "nixie", label: "Nixie" },
 ];
 
 export const COLOR_LABELS: Record<ColorKey, string> = {
-  fwd: "Forward", refl: "Reflected", good: "SWR good", warn: "SWR caution", bad: "SWR high",
+  fwd: "Forward", refl: "Reflected", good: "SWR Good", warn: "SWR Caution", bad: "SWR High",
 };
 
 export const PRESETS: Record<PresetId, { name: string } & Record<ColorKey, string>> = {
   studio: { name: "Studio", fwd: "#2dd4bf", refl: "#f59e0b", good: "#34d399", warn: "#fbbf24", bad: "#f87171" },
   ocean: { name: "Ocean", fwd: "#60a5fa", refl: "#f472b6", good: "#22d3ee", warn: "#fde047", bad: "#fb7185" },
   shack: { name: "Shack", fwd: "#fb923c", refl: "#facc15", good: "#a3e635", warn: "#fbbf24", bad: "#ef4444" },
-  contrast: { name: "High contrast", fwd: "#ffffff", refl: "#ffd400", good: "#00e676", warn: "#ffd400", bad: "#ff3b30" },
+  contrast: { name: "High Contrast", fwd: "#ffffff", refl: "#ffd400", good: "#00e676", warn: "#ffd400", bad: "#ff3b30" },
 };
 
 export const SWATCHES: Record<ColorKey, string[]> = {
@@ -74,7 +98,7 @@ export const THEMES: Record<"dark" | "light", Record<string, string>> = {
   },
 };
 
-/** Very light colours vanish on a white background; light mode swaps them for a readable shade. */
+/** Very light colors vanish on a white background; light mode swaps them for a readable shade. */
 function readableOnLight(hex: string) {
   const n = parseInt(hex.slice(1), 16);
   const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
@@ -98,10 +122,13 @@ export function meterColors(prefs: Prefs, dark: boolean): Record<ColorKey, strin
 /** CSS variables for the panel root. */
 export function themeVars(prefs: Prefs, dark: boolean, includeBase: boolean): Record<string, string> {
   const c = meterColors(prefs, dark);
+  const raw = meterColors(prefs, true);
   return {
     ...(includeBase ? THEMES[dark ? "dark" : "light"] : {}),
     colorScheme: dark ? "dark" : "light",
     "--gm-fwd": c.fwd, "--gm-refl": c.refl, "--gm-good": c.good, "--gm-warn": c.warn, "--gm-bad": c.bad,
+    // The alarm frame uses the colors as picked, not the darker light-mode shades: it must stand out.
+    "--gm-alarm-warn": raw.warn, "--gm-alarm-bad": raw.bad,
   };
 }
 
@@ -116,5 +143,24 @@ export function sanitizePrefs(raw: unknown): Prefs {
     theme: p.theme === "light" || p.theme === "dark" || p.theme === "system" ? p.theme : DEFAULT_PREFS.theme,
     preset: p.preset && p.preset in PRESETS ? p.preset : DEFAULT_PREFS.preset,
     colors,
+    uiScale: typeof p.uiScale === "number" && UI_SCALES.includes(p.uiScale) ? p.uiScale : 1,
+    alwaysOnTop: p.alwaysOnTop === true,
+    alarm: sanitizeAlarm(p.alarm),
+    announce: p.announce !== false,
+  };
+}
+
+function sanitizeAlarm(raw: unknown): AlarmPrefs {
+  const a = (raw && typeof raw === "object" ? raw : {}) as Partial<AlarmPrefs>;
+  const num = (v: unknown, lo: number, hi: number, dflt: number) =>
+    typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt;
+  const warnAt = Math.round(num(a.warnAt, 1.2, 9.5, DEFAULT_ALARM.warnAt) * 10) / 10;
+  // The high threshold is always above the caution one.
+  const badAt = Math.max(Math.round(num(a.badAt, 1.3, 10, DEFAULT_ALARM.badAt) * 10) / 10, Math.round((warnAt + 0.1) * 10) / 10);
+  return {
+    enabled: a.enabled !== false,
+    warnAt, badAt,
+    sound: a.sound !== false,
+    volume: num(a.volume, 0, 1, DEFAULT_ALARM.volume),
   };
 }

@@ -1,4 +1,5 @@
 // The four display modes. Each takes the same live reading and draws it its own way.
+import { useLayoutEffect, useRef, useState } from "react";
 import type { MeterStatus } from "./client";
 import { SWR_TICKS, arc, clamp01, fmtSwr, fmtWatts, levelColor, powerTicks, pt, swrLevel, swrPos } from "./geometry";
 import { c } from "./styles";
@@ -35,7 +36,7 @@ function RoundGauge({ size, frac, ticks, value, unit, color, label, sub, peak }:
   const big = size >= 300 ? 44 : 26;
   const [nx, ny] = pt(cx, cy, r - 14, a(frac));
   return (
-    <section className={c("card", "gauge-card")} aria-label={`${label} ${value} ${unit}`}>
+    <section className={c("card", "gauge-card")} aria-label={label}>
       <div className={c("card-head")}><span className={c("label")}>{label}</span><span className={c("sub")}>{sub}</span></div>
       <svg viewBox={`0 0 ${size} ${size - 10}`} className={c("gauge-svg")} role="img" aria-label={`${label} ${value} ${unit}`}>
         <path d={arc(cx, cy, r, 210, -30)} fill="none" stroke="var(--gm-track)" strokeWidth={12} strokeLinecap="round" />
@@ -70,18 +71,18 @@ export function MetersView({ status }: ViewProps) {
   return (
     <div className={c("meters")}>
       <RoundGauge size={330} frac={v.fwdFrac} ticks={powerTicks(v.fFull)} value={fmtWatts(r?.forward, v.fFull)} unit="W"
-                  color="var(--gm-fwd)" label="Forward" sub={`peak ${fmtWatts(r?.peakForward, v.fFull)} W`} peak={v.peakFrac} />
+                  color="var(--gm-fwd)" label="Forward" sub={`Peak ${fmtWatts(r?.peakForward, v.fFull)} W`} peak={v.peakFrac} />
       <div className={c("meters-side")}>
         <div className={c("meters-pair")}>
           <RoundGauge size={210} frac={v.refFrac} ticks={[{ at: 0, label: "0" }, { at: 0.5, label: `${v.rFull / 2}` }, { at: 1, label: `${v.rFull}` }]}
-                      value={fmtWatts(r?.reflected, v.rFull)} unit="W" color="var(--gm-refl)" label="Reflected" sub={`${v.rFull} W scale`} />
+                      value={fmtWatts(r?.reflected, v.rFull)} unit="W" color="var(--gm-refl)" label="Reflected" sub={`${v.rFull} W Scale`} />
           <RoundGauge size={210} frac={v.swrFrac} ticks={SWR_TICKS.filter((t) => t.label !== "1.5")} value={fmtSwr(r?.swr)} unit=":1"
-                      color={levelColor(v.level)} label="SWR" sub={v.level === "good" ? "good" : v.level === "warn" ? "caution" : v.level === "bad" ? "high" : "—"} />
+                      color={levelColor(v.level)} label="SWR" sub={v.level === "good" ? "Good" : v.level === "warn" ? "Caution" : v.level === "bad" ? "High" : "—"} />
         </div>
         <section className={c("card", "stats")}>
-          <Stat label="Net power" value={fmtWatts(r?.net, v.fFull)} unit="W" />
-          <Stat label="Return loss" value={r?.returnLossDb == null ? "—" : r.returnLossDb.toFixed(1)} unit="dB" />
-          <Stat label="Reading" text={v.peakHold ? "Peak hold" : "Normal"} />
+          <Stat label="Net Power" value={fmtWatts(r?.net, v.fFull)} unit="W" />
+          <Stat label="Return Loss" value={r?.returnLossDb == null ? "—" : r.returnLossDb.toFixed(1)} unit="dB" />
+          <Stat label="Reading" text={v.peakHold ? "Peak Hold" : "Normal"} />
         </section>
       </div>
     </div>
@@ -109,14 +110,14 @@ function SegBar({ name, value, unit, sub, frac, color, ticks, peak, zones }: {
   const on = Math.round(frac * SEGMENTS);
   const peakSeg = peak != null && peak > 0 ? Math.max(0, Math.round(peak * SEGMENTS) - 1) : -1;
   return (
-    <section className={c("card", "bar-card")} aria-label={`${name} ${value}${unit}`}>
+    <section className={c("card", "bar-card")} aria-label={name}>
       <div>
         <div className={c("label")}>{name}</div>
         <div className={c("bar-value", "mono")}>{value}<span className={c("unit")}>{unit}</span></div>
         <div className={c("sub")}>{sub}</div>
       </div>
       <div>
-        <div className={c("segs")} role="meter" aria-label={name} aria-valuemin={0} aria-valuemax={1} aria-valuenow={frac}>
+        <div className={c("segs")} role="meter" aria-label={name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(frac * 100)} aria-valuetext={`${value}${unit}`}>
           {Array.from({ length: SEGMENTS }, (_, i) => {
             const f = (i + 0.5) / SEGMENTS;
             const zoneColor = zones ? levelColor(f < swrPos(1.5) ? "good" : f < swrPos(2) ? "warn" : "bad") : color!;
@@ -141,11 +142,11 @@ export function BarsView({ status }: ViewProps) {
   const { r } = v;
   return (
     <div className={c("bars-view")}>
-      <SegBar name="Forward" value={fmtWatts(r?.forward, v.fFull)} unit=" W" sub={`peak ${fmtWatts(r?.peakForward, v.fFull)} W · ${v.fFull} W scale`}
+      <SegBar name="Forward" value={fmtWatts(r?.forward, v.fFull)} unit=" W" sub={`Peak ${fmtWatts(r?.peakForward, v.fFull)} W · ${v.fFull} W Scale`}
               frac={v.fwdFrac} color="var(--gm-fwd)" ticks={powerTicks(v.fFull)} peak={v.peakFrac} />
-      <SegBar name="Reflected" value={fmtWatts(r?.reflected, v.rFull)} unit=" W" sub={`${v.rFull} W scale`}
+      <SegBar name="Reflected" value={fmtWatts(r?.reflected, v.rFull)} unit=" W" sub={`${v.rFull} W Scale`}
               frac={v.refFrac} color="var(--gm-refl)" ticks={powerTicks(v.rFull)} />
-      <SegBar name="SWR" value={fmtSwr(r?.swr)} unit=":1" sub={`return loss ${r?.returnLossDb == null ? "—" : `${r.returnLossDb.toFixed(1)} dB`}`}
+      <SegBar name="SWR" value={fmtSwr(r?.swr)} unit=":1" sub={`Return Loss ${r?.returnLossDb == null ? "—" : `${r.returnLossDb.toFixed(1)} dB`}`}
               frac={v.swrFrac} ticks={SWR_TICKS} zones />
     </div>
   );
@@ -203,7 +204,7 @@ export function AntiqueView({ status }: ViewProps) {
                       reading={`${fmtSwr(r?.swr)} : 1`} />
       </div>
       <p className={c("engraving")}>
-        Reflected {fmtWatts(r?.reflected, v.rFull)} W · Return loss {r?.returnLossDb == null ? "—" : `${r.returnLossDb.toFixed(1)} dB`} · {v.peakHold ? "Peak hold" : "Normal"}
+        Reflected {fmtWatts(r?.reflected, v.rFull)} W · Return Loss {r?.returnLossDb == null ? "—" : `${r.returnLossDb.toFixed(1)} dB`} · {v.peakHold ? "Peak Hold" : "Normal"}
       </p>
     </div>
   );
@@ -263,9 +264,70 @@ export function NixieView({ status }: ViewProps) {
         <NixieGroup label="SWR" chars={tubeChars(swr, 3, 2)} unit=":1" frac={v.swrFrac} color={levelColor(v.level)} text={fmtSwr(r?.swr)} />
         <div className={c("nixie-stats")}>
           <span>Peak <b>{fmtWatts(r?.peakForward, v.fFull)} W</b></span>
-          <span>Return loss <b>{r?.returnLossDb == null ? "—" : `${r.returnLossDb.toFixed(1)} dB`}</b></span>
-          <span>Mode <b>{v.peakHold ? "Peak hold" : "Normal"}</b></span>
+          <span>Return Loss <b>{r?.returnLossDb == null ? "—" : `${r.returnLossDb.toFixed(1)} dB`}</b></span>
+          <span>Mode <b>{v.peakHold ? "Peak Hold" : "Normal"}</b></span>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/* ───────────────────────── Strip: the essentials, for a very small window ───────────────────────── */
+
+export function StripView({ status }: ViewProps) {
+  const v = useReading(status);
+  const { r } = v;
+  return (
+    <div className={c("strip")}>
+      <section className={c("strip-cell")} aria-label={`Forward ${fmtWatts(r?.forward, v.fFull)} watts`}>
+        <span className={c("label")}>Forward</span>
+        <span className={c("strip-value", "mono")}>{fmtWatts(r?.forward, v.fFull)}<span className={c("unit")}> W</span></span>
+        <span className={c("strip-bar")} aria-hidden><span style={{ width: `${v.fwdFrac * 100}%`, background: "var(--gm-fwd)" }} /></span>
+      </section>
+      <section className={c("strip-cell")} aria-label={`SWR ${fmtSwr(r?.swr)}`}>
+        <span className={c("label")}>SWR</span>
+        <span className={c("strip-value", "mono")} style={{ color: v.level ? levelColor(v.level) : undefined }}>{fmtSwr(r?.swr)}</span>
+        <span className={c("strip-bar")} aria-hidden><span style={{ width: `${v.swrFrac * 100}%`, background: levelColor(v.level) }} /></span>
+      </section>
+    </div>
+  );
+}
+
+/* ───────────────────────── Fit: scale a view to fill the space it's given ───────────────────────── */
+
+/**
+ * Lays its children out at a fixed design width, then scales the result to
+ * fit the available width and height. So the meters grow and shrink with the
+ * window, and nothing scrolls. `wide` is used for landscape space, `narrow`
+ * (a stacked layout) for portrait space.
+ */
+export function FitStage({ wide, narrow, children }: { wide: number; narrow: number; children: React.ReactNode }) {
+  const outer = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const [contentHeight, setContentHeight] = useState(0);
+
+  useLayoutEffect(() => {
+    const o = outer.current, i = inner.current;
+    if (!o || !i) return;
+    const measure = () => {
+      setBox({ w: o.clientWidth, h: o.clientHeight });
+      setContentHeight(i.offsetHeight);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(o);
+    ro.observe(i);
+    return () => ro.disconnect();
+  }, []);
+
+  const designWidth = box.w > 0 && box.h > 0 && box.w / box.h < 0.95 ? narrow : wide;
+  const scale = box.w === 0 ? 1
+    : Math.max(0.1, Math.min(box.w / designWidth, contentHeight > 0 && box.h > 0 ? box.h / contentHeight : Infinity, 4));
+  return (
+    <div ref={outer} className={c("fit")}>
+      <div style={{ width: designWidth * scale, height: contentHeight * scale }}>
+        <div ref={inner} className={c("stage")} style={{ width: designWidth, transform: `scale(${scale})` }}>{children}</div>
       </div>
     </div>
   );

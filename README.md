@@ -12,22 +12,36 @@ and lets you change the meter's own settings (meter face, scales, peak hold, scr
 
 - **Four display modes:** modern meters, segmented bar graphs, an antique brass-and-paper meter, and
   nixie tubes.
-- **Light, dark or match the system**, four colour themes, and your own colours for forward,
+- **Scales with the window.** The meters always fit the window, large or small. Shrink the window
+  and it becomes a compact strip with just forward power and SWR; **Keep the window on top** pins it
+  above your logging software. Text and controls can be set from 90% to 200%.
+- **SWR alarm.** The window edges pulse yellow above 2.5:1 and red above 3.0:1, with an alert tone
+  from the computer. Both levels, the tone and its volume are adjustable (Settings › Alerts). The
+  alarm only runs while you transmit, and ignores a single bad sample.
+- **Screen reader support.** Every control is labeled and reachable by keyboard. The reading is
+  spoken shortly after you key up, alarms are spoken at once, and **R** reads the current values at
+  any time. **M** mutes the alert tone. The system's "reduce motion" setting is respected.
+- **Light, dark or match the system**, four color themes, and your own colors for forward,
   reflected and each SWR zone (Settings › Appearance).
 - **Port picking:** ports are listed with their USB details, and the GM-102 (USB ID 303A:1001) is
-  marked. **Auto-detect** tries each port and picks the one that sends meter data. The app
-  reconnects to the last port on start.
+  marked. A port that is plugged in appears by itself within a few seconds. **Auto-Detect** tries
+  each port and picks the one that sends meter data. The app reconnects to the last port on start.
 - **Debug page** (bug icon): live status string, a traffic log of everything sent and received,
   a box to send raw commands, and the list of serial ports.
-- **Diagnostics zip:** one click saves the traffic log, app log, ports, settings and system details to
-  your Downloads folder, for sending with a problem report.
-- **Check for updates** (Settings › About) looks at this repo's latest release and downloads the zip
-  for your system.
-- A built-in **simulator** lets you try everything with no meter connected.
+- **Diagnostics zip:** one click saves the traffic log, app log, ports, settings, system details
+  and a memory-use history (sampled every 5 minutes, kept across restarts) to your Downloads
+  folder, for sending with a problem report.
+- **Check for Updates** (Settings › About) looks at this repo's releases and downloads the
+  installer or zip for your system. Beta builds are offered newer betas; release builds are only
+  offered releases.
+- Two built-in **simulators** let you try everything with no meter connected. "Simulator (high
+  SWR)" steps through 1.5, 2.7 and 3.4:1 so you can see and hear the alarm.
 
-| Appearance | Debug |
+| SWR alarm | Compact strip |
 |---|---|
-| ![Appearance settings](docs/screenshots/appearance.png) | ![Debug page](docs/screenshots/debug.png) |
+| ![SWR alarm](docs/screenshots/alarm-high.png) | ![Compact strip](docs/screenshots/strip.png) |
+| **Alerts settings** | **Debug** |
+| ![Alerts settings](docs/screenshots/alerts.png) | ![Debug page](docs/screenshots/debug.png) |
 
 ## Running it
 
@@ -88,7 +102,8 @@ The first build runs `npm ci` and `npm run build` in `ui/` for you. After changi
 
 ### Making a release
 
-Push a tag such as `v0.2.1`, or create a release with a new tag on GitHub's Releases page. CI builds
+Push a tag such as `v1.0.0`, or `v0.9.0-beta.1` for a beta (a tag with a suffix is published as a
+pre-release), or create a release with a new tag on GitHub's Releases page. CI builds
 all four systems, zips them as `GM102WattMeter-<system>.zip`, builds the Windows setup program
 (`installer/GM102WattMeter.iss`, Inno Setup) and attaches them to the release. On Windows, CI also
 installs the setup program and checks that the app's window loads the UI. The tag sets the app's version, and

@@ -59,7 +59,7 @@ export interface UpdateInfo {
   error: string | null;
 }
 
-export interface AppInfo { version: string; os: string; platform: string; settingsFolder: string; uiConnections?: number }
+export interface AppInfo { version: string; os: string; platform: string; settingsFolder: string; uiConnections?: number; hasWindow?: boolean }
 
 /** Extras the standalone app offers: the Debug page, diagnostics and updates. */
 export interface AppExtras {
@@ -76,14 +76,19 @@ export interface AppExtras {
   checkUpdate(): Promise<UpdateInfo>;
   /** Downloads the latest release for this system and returns where it went. */
   downloadUpdate(): Promise<string>;
+  /** Keeps the app window above other windows. Does nothing when the app runs in a browser. */
+  setAlwaysOnTop(on: boolean): Promise<void>;
+  /** The page's own memory use, recorded in the app's memory history. */
+  reportUiStats(stats: { jsHeapMb: number | null; domNodes: number; uptimeMinutes: number }): Promise<void>;
 }
 
 export interface MeterClient {
-  listPorts(): Promise<PortInfo[]>;
+  /** `fresh` looks every port's USB details up again (the Rescan button); otherwise unchanged ports come from a cache. */
+  listPorts(fresh?: boolean): Promise<PortInfo[]>;
   connect(port: string): Promise<void>;
   disconnect(): Promise<void>;
   setSetting(tag: SettingTag, value: number): Promise<void>;
-  /** Saved display preferences (theme, mode, colours), or null if none are saved. */
+  /** Saved display preferences (theme, mode, colors), or null if none are saved. */
   loadPrefs(): Promise<unknown | null>;
   savePrefs(prefs: unknown): Promise<void>;
   /** Calls back with every status update; returns an unsubscribe function. */
@@ -92,6 +97,7 @@ export interface MeterClient {
 }
 
 export const SIMULATOR = "Simulator";
+export const isSimulator = (port: string) => port.startsWith(SIMULATOR);
 
 /** Client for the standalone app's local HTTP API. */
 export function createHttpClient(base = "/api"): MeterClient {
@@ -112,7 +118,7 @@ export function createHttpClient(base = "/api"): MeterClient {
   }
 
   return {
-    async listPorts() { return (await call<{ ports: PortInfo[] }>("GET", "ports")).ports; },
+    async listPorts(fresh) { return (await call<{ ports: PortInfo[] }>("GET", fresh ? "ports?fresh=true" : "ports")).ports; },
     connect: (port) => call("POST", "connect", { port }),
     disconnect: () => call("POST", "disconnect"),
     setSetting: (tag, value) => call("POST", "setting", { tag, value }),
@@ -135,6 +141,8 @@ export function createHttpClient(base = "/api"): MeterClient {
       appInfo: () => call("GET", "debug/info"),
       checkUpdate: () => call("GET", "update"),
       downloadUpdate: async () => (await call<{ path: string }>("POST", "update/download")).path,
+      setAlwaysOnTop: (on) => call("POST", "window/topmost", { on }),
+      reportUiStats: (stats) => call("POST", "debug/ui-stats", stats),
     },
   };
 }

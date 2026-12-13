@@ -14,9 +14,16 @@ public static class Diagnostics
         typeof(Diagnostics).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
         ?? typeof(Diagnostics).Assembly.GetName().Version?.ToString() ?? "0.0.0";
 
+    // One shared instance: each JsonSerializerOptions builds and keeps its own type cache.
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
+    };
+
     public static string FileName() => $"GM102WattMeter-diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}.zip";
 
-    public static byte[] Build(object status, AppSettings settings, TrafficLog traffic, AppLog appLog)
+    public static byte[] Build(object status, AppSettings settings, TrafficLog traffic, AppLog appLog, MemoryMonitor memory)
     {
         using var ms = new MemoryStream();
         using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
@@ -28,7 +35,9 @@ public static class Diagnostics
                 "status.json   the meter's last reading and settings\n" +
                 "settings.json the app's saved settings\n" +
                 "traffic.log   everything sent to and received from the meter (last 5000 entries)\n" +
-                "app.log       the app's own messages\n");
+                "app.log       the app's own messages\n" +
+                "memory-history.csv  the app's memory use, sampled every 5 minutes (kept across restarts)\n" +
+                "startup-error.log   present only if the app window ever failed to open\n");
             Add(zip, "system.txt",
                 $"App version:   {AppVersion}\n" +
                 $"Time (UTC):    {DateTimeOffset.UtcNow:O}\n" +
@@ -36,13 +45,14 @@ public static class Diagnostics
                 $"Architecture:  {RuntimeInformation.OSArchitecture} (process {RuntimeInformation.ProcessArchitecture})\n" +
                 $".NET:          {RuntimeInformation.FrameworkDescription}\n" +
                 $"Runtime ID:    {RuntimeInformation.RuntimeIdentifier}\n");
-            var json = new JsonSerializerOptions { WriteIndented = true };
-            json.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+            var json = Json;
             Add(zip, "ports.json", Safe(() => JsonSerializer.Serialize(PortScanner.List(), json)));
             Add(zip, "status.json", Safe(() => JsonSerializer.Serialize(status, json)));
             Add(zip, "settings.json", Safe(() => JsonSerializer.Serialize(settings, json)));
             Add(zip, "traffic.log", traffic.ToText());
             Add(zip, "app.log", appLog.ToText());
+            Add(zip, "memory-history.csv", memory.ReadAll());
+            if (File.Exists(StartupLog.FilePath)) Add(zip, "startup-error.log", Safe(() => File.ReadAllText(StartupLog.FilePath)));
         }
         return ms.ToArray();
     }

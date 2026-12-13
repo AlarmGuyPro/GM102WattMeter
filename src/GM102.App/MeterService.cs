@@ -20,8 +20,8 @@ public sealed class MeterService(AppSettings settings, TrafficLog traffic, ILogg
         try
         {
             await DisconnectCoreAsync();
-            Func<IMeterTransport> factory = port == SimulatedTransport.PortName
-                ? () => new SimulatedTransport()
+            Func<IMeterTransport> factory = SimulatedTransport.IsSimulator(port)
+                ? () => new SimulatedTransport(highSwr: port == SimulatedTransport.HighSwrPortName)
                 : () => new SerialTransport(port);
             var session = new MeterSession(port, factory, log: traffic);
             session.Changed += s => Changed?.Invoke(s);
@@ -81,6 +81,9 @@ public sealed class AppSettings
 
     /// <summary>The UI's display preferences, stored as the JSON the UI sent.</summary>
     public JsonElement? UiPrefs { get; set; }
+    /// <summary>The app window's size when it was last closed.</summary>
+    public int? WindowWidth { get; set; }
+    public int? WindowHeight { get; set; }
 
     public static AppSettings Load()
     {

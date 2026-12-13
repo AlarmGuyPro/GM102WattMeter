@@ -23,28 +23,34 @@ public static partial class PortScanner
     /// <summary>Espressif's USB vendor id; the GM-102's ESP32-S3 uses its built-in USB Serial/JTAG (PID 1001).</summary>
     public const string EspressifVid = "303A";
 
-    public static IReadOnlyList<PortInfo> List()
+    private static readonly Lock CacheGate = new();
+    private static string cacheKey = "";
+    private static IReadOnlyList<PortInfo> cache = [];
+
+    /// <summary>
+    /// The serial ports with their USB details. Looking the details up is the
+    /// costly part (registry walk, ioreg), so it is only repeated when the set
+    /// of port names changes or <paramref name="force"/> is set.
+    /// </summary>
+    public static IReadOnlyList<PortInfo> List(bool force = false)
     {
         var names = SerialTransport.ListPorts();
+        string key = string.Join('\n', names);
+        lock (CacheGate)
+        {
+            if (!force && key == cacheKey) return cache;
+        }
         var details = OperatingSystem.IsWindows() ? WindowsDetails()
             : OperatingSystem.IsLinux() ? LinuxDetails(names)
             : OperatingSystem.IsMacOS() ? MacDetails()
             : new Dictionary<string, PortInfo>();
 
-        var list = names.Select(n =>
-        {
-            if (details.TryGetValue(n, out var d)) return d;
-            // macOS names the ESP32-S3 port after its serial number; usbmodem alone is only a hint.
-            return new PortInfo(n, null, null, null, null, null, false);
-        }).ToList();
-
-        return [.. list.OrderByDescending(p => p.LikelyMeter).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)];
+        var list = names.Select(n => details.TryGetValue(n, out var d) ? d : new PortInfo(n, null, null, null, null, null, false));
+        IReadOnlyList<PortInfo> result = [.. list.OrderByDescending(p => p.LikelyMeter).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)];
+        lock (CacheGate) { cacheKey = key; cache = result; }
+        return result;
     }
 
-    /// <summary>
-    /// Opens each port for up to <paramref name="perPort"/> and returns the first one that
-    /// sends a valid GM-102 status string. Ports already in use are skipped.
-    /// </summary>
     public static async Task<(string? Port, List<string> Notes)> ProbeAsync(IEnumerable<string> ports, TimeSpan perPort, CancellationToken ct)
     {
         var notes = new List<string>();

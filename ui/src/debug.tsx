@@ -61,12 +61,12 @@ export function DebugPage({ extras, status, ports, onRescan, connected }: {
         <dl className={c("kv")}>
           <dt>State</dt><dd>{status?.state ?? "—"}{status?.error ? ` · ${status.error}` : ""}</dd>
           <dt>Port</dt><dd>{status?.port ?? "—"}</dd>
-          <dt>Frames received</dt><dd>{status?.frames ?? 0}</dd>
-          <dt>Last frame at</dt><dd>{status?.lastFrameAt ? new Date(status.lastFrameAt).toLocaleTimeString() : "—"}</dd>
-          <dt>Bytes skipped</dt><dd>{status?.discardedBytes ?? 0} <span className={c("sub")}>(not part of a status string)</span></dd>
+          <dt>Frames Received</dt><dd>{status?.frames ?? 0}</dd>
+          <dt>Last Frame At</dt><dd>{status?.lastFrameAt ? new Date(status.lastFrameAt).toLocaleTimeString() : "—"}</dd>
+          <dt>Bytes Skipped</dt><dd>{status?.discardedBytes ?? 0} <span className={c("sub")}>(not part of a status string)</span></dd>
         </dl>
         <div>
-          <div className={c("sub")} style={{ marginBottom: 4 }}>Last status string</div>
+          <div className={c("sub")} style={{ marginBottom: 4 }}>Last Status String</div>
           <div className={c("raw")}>{status?.lastRawFrame ?? "—"}</div>
         </div>
         {status?.settings && (
@@ -77,13 +77,13 @@ export function DebugPage({ extras, status, ports, onRescan, connected }: {
       </section>
 
       <section className={c("card")}>
-        <h2>Send a command</h2>
+        <h2>Send a Command</h2>
         <p className={c("note")}>Sends exactly what you type, for testing the protocol. For example <span className={c("mono")}>MT1</span> switches the meter face to bar graphs.</p>
         <form className={c("toolbar")} onSubmit={(e) => { e.preventDefault(); void run(async () => { await extras.sendRaw(sendText, ending); setMsg({ kind: "info", text: `Sent ${sendText}${ending ? ` + ${ending}` : ""}` }); }); }}>
           <input className={c("input", "mono")} style={{ flex: "1 1 120px" }} value={sendText} maxLength={64} aria-label="Command text"
                  placeholder="MT1" onChange={(e) => setSendText(e.target.value)} />
           <select className={c("select")} aria-label="Line ending" value={ending} onChange={(e) => setEnding(e.target.value as typeof ending)}>
-            <option value="">No line ending</option><option value="CR">CR</option><option value="LF">LF</option><option value="CRLF">CR LF</option>
+            <option value="">No Line Ending</option><option value="CR">CR</option><option value="LF">LF</option><option value="CRLF">CR LF</option>
           </select>
           <button className={c("btn")} type="submit" disabled={!connected || busy || !sendText}>Send</button>
         </form>
@@ -93,20 +93,20 @@ export function DebugPage({ extras, status, ports, onRescan, connected }: {
           <button className={c("btn")} disabled={busy} onClick={() => void run(async () => {
             const path = await extras.saveDiagnostics();
             setMsg({ kind: "info", text: "Saved diagnostics to", path });
-          })}>Save diagnostics zip</button>
-          <a className={c("btn")} href="/api/diagnostics" download style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Download in browser</a>
+          })}>Save Diagnostics Zip</button>
+          <a className={c("btn")} href="/api/diagnostics" download style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>Download in Browser</a>
         </div>
         {msg && (
           <div className={c("banner")} data-kind={msg.kind === "error" ? "error" : undefined} role={msg.kind === "error" ? "alert" : "status"}>
             {msg.text} {msg.path && <span className={c("mono")}>{msg.path}</span>}
-            {msg.path && <div><button className={c("btn")} data-small style={{ marginTop: 8 }} onClick={() => void extras.reveal(msg.path!)}>Show in folder</button></div>}
+            {msg.path && <div><button className={c("btn")} data-small style={{ marginTop: 8 }} onClick={() => void extras.reveal(msg.path!)}>Show in Folder</button></div>}
           </div>
         )}
       </section>
 
       <section className={c("card", "wide")}>
         <div className={c("toolbar")}>
-          <h2 style={{ marginRight: "auto" }}>Serial ports</h2>
+          <h2 style={{ marginRight: "auto" }}>Serial Ports</h2>
           <button className={c("btn")} data-small onClick={onRescan}>Rescan</button>
         </div>
         <div className={c("table-wrap")}>
@@ -131,9 +131,9 @@ export function DebugPage({ extras, status, ports, onRescan, connected }: {
 
       <section className={c("card", "wide")}>
         <div className={c("toolbar")}>
-          <h2 style={{ marginRight: "auto" }}>Traffic log</h2>
-          <label className={c("check")}><input type="checkbox" checked={recordRx} onChange={(e) => { setRecordRx(e.target.checked); void extras.setRecordRx(e.target.checked); }} />Record received data</label>
-          <label className={c("check")}><input type="checkbox" checked={hideRx} onChange={(e) => setHideRx(e.target.checked)} />Hide received</label>
+          <h2 style={{ marginRight: "auto" }}>Traffic Log</h2>
+          <label className={c("check")}><input type="checkbox" checked={recordRx} onChange={(e) => { setRecordRx(e.target.checked); void extras.setRecordRx(e.target.checked); }} />Record Received Data</label>
+          <label className={c("check")}><input type="checkbox" checked={hideRx} onChange={(e) => setHideRx(e.target.checked)} />Hide Received</label>
           <label className={c("check")}><input type="checkbox" checked={showHex} onChange={(e) => setShowHex(e.target.checked)} />Hex</label>
           <label className={c("check")}><input type="checkbox" checked={autoScroll} onChange={(e) => setAutoScroll(e.target.checked)} />Follow</label>
           <button className={c("btn")} data-small onClick={() => setPaused((p) => !p)}>{paused ? "Resume" : "Pause"}</button>

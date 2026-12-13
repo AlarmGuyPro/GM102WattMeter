@@ -1,5 +1,5 @@
 ; Inno Setup script for the Windows installer.
-; Built in CI:  iscc /DAppVersion=0.2.1 /DSourceDir=..\out\GM102WattMeter-win-x64 /DOutputDir=..\out installer\GM102WattMeter.iss
+; Built in CI:  iscc /DAppVersion=1.0.0 /DSourceDir=..\out\GM102WattMeter-win-x64 /DOutputDir=..\out installer\GM102WattMeter.iss
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -11,6 +11,9 @@
   #define OutputDir "..\out"
 #endif
 
+; Windows file versions are numbers only: 0.9.0-beta.1 becomes 0.9.0.
+#define NumericVersion Copy(AppVersion, 1, Pos("-", AppVersion + "-") - 1)
+
 [Setup]
 ; Keep this AppId for the life of the product: it is how upgrades find the earlier install.
 AppId={{6B0C2E0B-7C1F-4B7C-9B8E-2A7D7C0F5A41}
@@ -21,7 +24,8 @@ AppPublisher=AlarmGuyPro
 AppPublisherURL=https://github.com/AlarmGuyPro/GM102WattMete
 AppSupportURL=https://github.com/AlarmGuyPro/GM102WattMete/issues
 AppUpdatesURL=https://github.com/AlarmGuyPro/GM102WattMete/releases
-VersionInfoVersion={#AppVersion}
+VersionInfoVersion={#NumericVersion}
+VersionInfoProductTextVersion={#AppVersion}
 DefaultDirName={autopf}\GM-102 Watt Meter
 DefaultGroupName=GM-102 Watt Meter
 DisableProgramGroupPage=yes
