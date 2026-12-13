@@ -148,6 +148,8 @@ SWR is worked out in the app from forward and reflected power.
 
 See [docs/HARDWARE-TESTING.md](docs/HARDWARE-TESTING.md) for what still needs checking on a real meter.
 
+A three-page product sheet for 1.0 is in [docs/cut-sheet](docs/cut-sheet/GM102-WattMeter-1.0-cut-sheet.pdf).
+
 ## License
 
 GPL-2.0-or-later, the same as the KQ4WLR Zeus plugins.

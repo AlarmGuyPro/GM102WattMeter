@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GM-102 Watt Meter 1.0 Cut Sheet</title>
+<style>
+  @page { size: Letter; margin: 0; }
+  :root {
+    --ink: #0f172a; --muted: #475569; --faint: #94a3b8; --line: #e2e8f0; --panel: #f8fafc;
+    --teal: #14b8a6; --teal-d: #0f766e; --amber: #f59e0b; --red: #ef4444; --navy: #0b0f16;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "Inter", sans-serif; color: var(--ink); font-size: 9.2pt; line-height: 1.42;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 8.5in; height: 11in; padding: 0.42in 0.5in 0.32in; position: relative; overflow: hidden;
+          page-break-after: always; display: flex; flex-direction: column; }
+  .page:last-child { page-break-after: auto; }
+  img { display: block; max-width: 100%; }
+  .shot { border-radius: 6px; border: 1px solid #cbd5e1; box-shadow: 0 2px 6px rgba(15,23,42,.10); }
+  h1, h2, h3 { margin: 0; letter-spacing: -0.01em; }
+  h2 { font-size: 13pt; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+  h2::before { content: ""; width: 4px; height: 14px; background: var(--teal); border-radius: 2px; }
+  h3 { font-size: 9.6pt; font-weight: 700; margin-bottom: 2px; }
+  p { margin: 0 0 6px; }
+  .mono { font-family: "JetBrains Mono", monospace; font-size: .92em; }
+  .muted { color: var(--muted); }
+  .cap { font-size: 7.8pt; color: var(--muted); margin-top: 4px; }
+  .cap b { color: var(--ink); }
+
+  /* Header band */
+  .band { background: linear-gradient(135deg, #0b0f16 0%, #152033 100%); color: #fff; margin: -0.42in -0.5in 0;
+          padding: 0.34in 0.5in 0.26in; display: flex; align-items: center; gap: 16px; }
+  .band img { width: 58px; height: 58px; }
+  .band .t { flex: 1; }
+  .band .kicker { font-size: 8pt; letter-spacing: .14em; text-transform: uppercase; color: #5eead4; font-weight: 600; }
+  .band h1 { font-size: 25pt; font-weight: 800; line-height: 1.1; }
+  .band .sub { color: #cbd5e1; font-size: 10.2pt; margin-top: 2px; }
+  .band .ver { text-align: right; font-size: 8pt; color: #94a3b8; }
+  .band .ver b { display: block; font-size: 17pt; color: #fff; font-weight: 800; }
+  .mini-band { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid var(--ink);
+               padding-bottom: 5px; margin-bottom: 12px; }
+  .mini-band b { font-size: 10.5pt; }
+  .mini-band span { font-size: 8pt; color: var(--muted); }
+
+  .hero { margin: 14px 0 8px; }
+  .lede { font-size: 10.6pt; line-height: 1.5; margin: 4px 0 12px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; }
+  .feat { padding-left: 10px; border-left: 2px solid var(--line); }
+  .feat p { margin: 0; color: var(--muted); font-size: 8.6pt; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 12px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  .stat b { display: block; font-size: 14pt; font-weight: 800; color: var(--teal-d); line-height: 1.15; }
+  .stat span { font-size: 7.6pt; color: var(--muted); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 8.1pt; }
+  th, td { text-align: left; vertical-align: top; padding: 2.6px 6px; border-bottom: 1px solid var(--line); }
+  th { width: 23%; font-weight: 600; color: var(--ink); background: var(--panel); }
+  td { color: #1e293b; }
+  .tag { display: inline-block; font-size: 6.8pt; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+         padding: 1px 5px; border-radius: 3px; vertical-align: 1px; margin-left: 4px; }
+  .tag.new { background: #ccfbf1; color: #115e59; }
+  .tag.pend { background: #fef3c7; color: #92400e; }
+
+  .new-box { background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 8px; padding: 9px 12px; }
+  .new-box ul, .status ul { margin: 2px 0 0; padding-left: 15px; }
+  .new-box li, .status li { margin-bottom: 2px; font-size: 8.5pt; }
+  .status { border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; }
+  .status .ok { color: #15803d; font-weight: 700; }
+  .status .wait { color: #b45309; font-weight: 700; }
+
+  .footer { margin-top: auto; padding-top: 7px; border-top: 1px solid var(--line); display: flex;
+            justify-content: space-between; font-size: 7.4pt; color: var(--faint); }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-bottom: 12px; }
+  .row { display: flex; gap: 14px; }
+</style>
+</head>
+<body>
+
+<!-- ============ PAGE 1 ============ -->
+<section class="page">
+  <div class="band">
+    <img src="img/icon.svg" alt="">
+    <div class="t">
+      <div class="kicker">Product Cut Sheet</div>
+      <h1>GM-102 Watt Meter</h1>
+      <div class="sub">Desktop companion app for the GM-102 SWR &amp; Wattmeter kit</div>
+    </div>
+    <div class="ver">Version<b>1.0</b>Windows · macOS · Linux</div>
+  </div>
+
+  <img class="shot hero" src="img/meters-dark.png" alt="Meters view, dark theme">
+
+  <p class="lede">See forward and reflected power, SWR and return loss live on your PC, the moment you key up.
+  The app connects to the GM-102 over USB, finds the meter by itself, and puts four large, readable meter
+  faces on screen. It warns you when SWR climbs, and it lets you change the meter's own settings without
+  touching its screen.</p>
+
+  <div class="stats">
+    <div class="stat"><b>4</b><span>display modes: Meters, Bar Graphs, Antique, Nixie</span></div>
+    <div class="stat"><b>~30/s</b><span>status strings from the meter, shown at up to 20 updates a second</span></div>
+    <div class="stat"><b>3 OS</b><span>Windows 10/11, macOS, Linux; .NET runtime included</span></div>
+    <div class="stat"><b>0 setup</b><span>per-user installer, no admin rights, updates from inside the app</span></div>
+  </div>
+
+  <h2>Key features</h2>
+  <div class="grid2">
+    <div class="feat"><h3>Live readings</h3><p>Forward, reflected and net power, SWR, return loss and peak forward power, with the meter's scale and reading mode.</p></div>
+    <div class="feat"><h3>Scales to any window</h3><p>Meters always fit the window. Shrink it and it becomes a compact strip; pin it above your logging software.</p></div>
+    <div class="feat"><h3>SWR alarm</h3><p>Window edges pulse yellow above 2.5:1 and red above 3.0:1, with an optional alert tone. Both levels are adjustable.</p></div>
+    <div class="feat"><h3>Meter control from the PC</h3><p>Meter face, scales, needle source, peak hold and screen saver, the same as the meter's own settings screen.</p></div>
+    <div class="feat"><h3>Finds the meter for you</h3><p>The GM-102 is marked in the port list. Auto-Detect tries only likely ports and never opens a radio's port.</p></div>
+    <div class="feat"><h3>Updates itself <span class="tag new">New in 1.0</span></h3><p>Check for Updates downloads the new version, installs it and restarts the app, with the meter disconnected cleanly first.</p></div>
+  </div>
+
+  <div class="footer"><span>GM-102 Watt Meter 1.0 · Product cut sheet</span><span>github.com/AlarmGuyPro/GM102WattMeter</span><span>1 / 3</span></div>
+</section>
+
+<!-- ============ PAGE 2 ============ -->
+<section class="page">
+  <div class="mini-band"><b>GM-102 Watt Meter 1.0</b><span>Display and alarm</span></div>
+
+  <h2>Four ways to read the meter</h2>
+  <div class="modes">
+    <div><img class="shot" src="img/meters-light.png" alt=""><div class="cap"><b>Meters</b> · analog gauges with digital readouts, light theme</div></div>
+    <div><img class="shot" src="img/bars-dark.png" alt=""><div class="cap"><b>Bar Graphs</b> · segmented bars with SWR zones, dark theme</div></div>
+    <div><img class="shot" src="img/antique-light.png" alt=""><div class="cap"><b>Antique</b> · brass-and-paper movements on a wood panel</div></div>
+    <div><img class="shot" src="img/nixie-dark.png" alt=""><div class="cap"><b>Nixie</b> · glowing tube digits with level bars</div></div>
+  </div>
+
+  <h2>SWR alarm and compact strip</h2>
+  <div class="row" style="margin-bottom:10px">
+    <div style="flex:1"><img class="shot" src="img/alarm-2.png" alt=""><div class="cap"><b>Caution</b> · yellow pulse above 2.5:1</div></div>
+    <div style="flex:1"><img class="shot" src="img/alarm-3.png" alt=""><div class="cap"><b>High</b> · red pulse above 3.0:1</div></div>
+    <div style="flex:1.05"><img class="shot" src="img/strip.png" alt=""><div class="cap"><b>Compact strip</b> · forward power and SWR in a small window</div></div>
+  </div>
+
+  <div class="grid3">
+    <div class="feat"><h3>Alarm that stays quiet</h3><p>Runs only while you transmit (1 W or more) and ignores a single bad sample. Caution and high levels, tone and volume are set in Settings › Alerts.</p></div>
+    <div class="feat"><h3>Your look</h3><p>Light, Dark or Follow Desktop from one button. Four color themes (Studio, Ocean, Shack, High Contrast) plus your own colors for forward, reflected and each SWR zone.</p></div>
+    <div class="feat"><h3>Stays out of the way</h3><p>Keep the window on top, set text and controls from 90% to 200%, and on Windows minimize to a tray icon that shows forward power and SWR.</p></div>
+    <div class="feat"><h3>Keyboard and screen reader</h3><p>Every control is labeled and reachable by keyboard. <span class="mono">R</span> reads the current values, <span class="mono">M</span> mutes the tone, and reduce-motion is respected.</p></div>
+    <div class="feat"><h3>Try it without a meter</h3><p>Two built-in simulators, one steady and one that steps through 1.5, 2.7 and 3.4:1, so you can see the alarm before going on the air.</p></div>
+    <div class="feat"><h3>Picks up where you left off</h3><p>Reconnects to the last port on start, retries every 2 seconds if the cable is pulled, and flags a stale reading after 2 seconds of silence.</p></div>
+  </div>
+
+  <div class="footer"><span>Screenshots: version 0.9.0-beta.3 running its built-in simulator. The 1.0 screens are the same.</span><span>2 / 3</span></div>
+</section>
+
+<!-- ============ PAGE 3 ============ -->
+<section class="page">
+  <div class="mini-band"><b>GM-102 Watt Meter 1.0</b><span>Settings, diagnostics and specifications</span></div>
+
+  <div class="row" style="margin-bottom:6px; align-items:flex-start">
+    <div style="flex:0.85"><img class="shot" src="img/settings-meter.png" alt=""><div class="cap"><b>Meter settings</b> · sent to the GM-102</div></div>
+    <div style="flex:0.85"><img class="shot" src="img/settings-alerts.png" alt=""><div class="cap"><b>Alerts</b> · alarm levels, tone, speech</div></div>
+    <div style="flex:2.15">
+      <img class="shot" src="img/debug.png" alt="">
+      <div class="cap"><b>Debug page</b> · live status string, decoded fields, raw commands, port list and one-click diagnostics zip</div>
+      <div class="new-box" style="margin-top:8px">
+        <h3>New in 1.0</h3>
+        <ul>
+          <li><b>One-click update.</b> Downloads, installs silently and restarts the app.</li>
+          <li><b>Connection history on disk.</b> Kept two days across restarts and added to the diagnostics zip.</li>
+          <li><b>Fixes from the multi-day beta run.</b></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <h2 style="margin-top:6px">Specifications</h2>
+  <table>
+    <tr><th>Readings</th><td>Forward, reflected and net power (W, 0.1 W resolution); SWR; return loss (dB); peak forward power; scale and reading mode</td></tr>
+    <tr><th>Meter scales</th><td>20 / 200 / 2000 W, or 10 / 100 / 1000 W on the alternate range (forward and reflected set separately)</td></tr>
+    <tr><th>Meter settings from the app</th><td>Meter face (Needle, Bars, Digital), needle shows forward or reflected, forward and reflected scale, normal or peak hold, hardware or firmware peak hold, hold time 100–2000 ms, screen saver off to 15 s, wake on touch or power <span class="tag pend">Hardware check pending</span></td></tr>
+    <tr><th>Connection</th><td>USB serial (CDC), 115200 8N1. Recognizes USB IDs 239A:8113 and 303A:1001. Ports listed with USB details; new ports appear within seconds</td></tr>
+    <tr><th>Operating systems</th><td>Windows 10 (1809+) and 11, x64 · macOS on Apple silicon and Intel · Linux x64 (needs WebKitGTK 4.1 and libnotify)</td></tr>
+    <tr><th>Install</th><td>Windows: per-user setup, no admin prompt, Start menu shortcut, uninstaller, upgrades in place. macOS / Linux: unzip and run. No separate .NET install</td></tr>
+    <tr><th>Diagnostics</th><td>Traffic log (last 20,000 lines), app log, ports, settings, system details and memory history, saved as one zip to Downloads</td></tr>
+    <tr><th>Privacy and security</th><td>Runs a local server on 127.0.0.1 only; no account, no telemetry. The only network call is the update check against GitHub releases</td></tr>
+    <tr><th>Command-line options</th><td><span class="mono">--browser</span> open in web browser · <span class="mono">--no-window</span> server only · <span class="mono">--http-port N</span> fixed port</td></tr>
+    <tr><th>Built with · License</th><td>.NET 10 with a React meter panel · GPL-2.0-or-later, open source</td></tr>
+  </table>
+
+  <div class="status" style="margin-top:9px">
+    <h3>Verification status</h3>
+    <div class="grid2" style="gap:4px 18px">
+      <div><span class="ok">Confirmed on a real GM-102:</span> live readings (about 30 status strings a second), USB ID 239A:8113, update from inside the app, and the meter staying on USB when the app closes.</div>
+      <div><span class="wait">To confirm before 1.0 ships:</span> changing meter settings from the app, the Digital face code, the alert tone on real speakers, a real screen reader, the Windows tray by eye, and macOS beyond a clean build.</div>
+    </div>
+  </div>
+
+  <div class="footer"><span>Specifications reflect the 1.0 plan as of December 2026 and may change before release.</span><span>3 / 3</span></div>
+</section>
+</body>
+</html>
