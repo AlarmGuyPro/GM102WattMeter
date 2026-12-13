@@ -27,8 +27,11 @@ Items 1, 2 and 6 below are answered above and are kept for reference.
 5. **Whether `DE` can be set remotely.** The manual says "the first eight parameters" can be changed,
    but that sentence seems to predate the DE field. The app offers it; check that it works.
 6. **Power field padding.** The app accepts zero-padded (`0012.3`) and space-padded (`  12.3`) values.
-7. **DTR/RTS.** The app opens the port with DTR on and RTS off. On the ESP32-S3, the wrong DTR/RTS
-   combination can reset the chip. If the meter restarts when the app connects, this is why.
+7. **DTR/RTS.** The app opens the port with DTR and RTS both on. Up to 0.9.0-beta.2 it used DTR on
+   and RTS off, and on Windows closing the app then made the meter drop off USB until it was power
+   cycled: that open and close sequence is the one the board's Arduino USB code treats as "restart
+   into the firmware loader". Beta 3 keeps RTS on so the sequence can't complete. To check: connect,
+   close the app, start it again, and the port should still be listed.
 
 ## Test steps
 

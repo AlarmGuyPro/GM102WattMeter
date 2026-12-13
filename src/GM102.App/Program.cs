@@ -179,8 +179,12 @@ internal static class Program
         {
             if (meter.ActivePort is not null) return Results.Conflict(new ApiError("Disconnect first, then auto-detect."));
             var ports = PortScanner.List();
-            var order = ports.Where(p => p.LikelyMeter).Concat(ports.Where(p => !p.LikelyMeter)).Select(p => p.Name);
+            // Opening a port raises DTR and RTS, which keys some radios. So ports that Windows
+            // identifies as some other USB device (a radio, a USB to serial cable) are left alone.
+            var skipped = ports.Where(p => !p.LikelyMeter && p.Vid is not null).ToList();
+            var order = ports.Where(p => p.LikelyMeter).Concat(ports.Where(p => !p.LikelyMeter && p.Vid is null)).Select(p => p.Name);
             var (found, notes) = await PortScanner.ProbeAsync(order, TimeSpan.FromSeconds(2), ct);
+            notes.AddRange(skipped.Select(p => $"{p.Name}: skipped, it belongs to another device ({p.Description ?? p.Vid + ":" + p.Pid})"));
             return Results.Ok(new ProbeResult(found, notes));
         });
 

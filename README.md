@@ -28,7 +28,8 @@ and lets you change the meter's own settings (meter face, scales, peak hold, scr
   it. Click the icon to bring the window back, or right-click it to exit.
 - **Port picking:** ports are listed with their USB details, and the GM-102 (USB ID 239A:8113, or 303A:1001) is
   marked. A port that is plugged in appears by itself within a few seconds. **Auto-Detect** tries
-  each port and picks the one that sends meter data. The app reconnects to the last port on start.
+  the likely ports and picks the one that sends meter data. It leaves alone any port that belongs
+  to another USB device, such as a radio, so it can't key a transmitter. The app reconnects to the last port on start.
 - **Debug page** (bug icon): live status string, a traffic log with one line per status string
   plus everything sent, a box to send raw commands, and the list of serial ports. Connection
   events (opened, closed, errors) are kept separately so they are never pushed out by meter data.
